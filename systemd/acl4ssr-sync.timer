@@ -1,0 +1,11 @@
+[Unit]
+Description=Check ACL4SSR for rule updates every six hours
+
+[Timer]
+OnCalendar=*-*-* 02,08,14,20:30:00 Asia/Shanghai
+Persistent=true
+RandomizedDelaySec=5m
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
