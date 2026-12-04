@@ -71,6 +71,7 @@ chmod 600 .env isp-list.tsv
 
 ## 维护与开发
 
+- 如果需要在服务器留存 ACL4SSR，可将 `scripts/sync-acl4ssr.py` 安装到 `/usr/local/libexec/acl4ssr-sync.py`，将 `systemd/acl4ssr-sync.{service,timer}` 安装到 `/etc/systemd/system/`。运行 `sudo systemctl daemon-reload`、`sudo systemctl start acl4ssr-sync.service` 完成首次同步，再运行 `sudo systemctl enable --now acl4ssr-sync.timer`。定时器每 6 小时检查一次上游，当前规则和提交记录位于 `/var/lib/acl4ssr/current/`，供服务器端独立使用。
 - [架构与路由](docs/architecture.md)说明线路选择、直连规则和故障行为。
 - [迁移指南](migration/README.md)列出加密备份、并行迁移的准备条件、验证与回退步骤。
 - [CI 工作流](.github/workflows/ci.yml)列出回归命令和 Node.js 版本。在仓库根目录运行 `bash tests/run.sh` 可执行基础回归。

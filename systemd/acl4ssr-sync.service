@@ -1,0 +1,11 @@
+[Unit]
+Description=Sync ACL4SSR rule data from GitHub
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/libexec/acl4ssr-sync.py
+DynamicUser=yes
+StateDirectory=acl4ssr
+TimeoutStartSec=3min
