@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, rmSync, existsSync, statSync } from 'node:fs';
+import { writePortalAssets } from './portal-assets.mjs';
 import { usageSources } from '../subscription-auth/usage.mjs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,9 +71,7 @@ export function buildAuth(directory, env = process.env) {
   copyFileSync(resolve(root, 'subscription-auth/egress-inventory.mjs'), resolve(directory, 'functions/_private/egress-inventory.mjs'));
   copyFileSync(resolve(root, 'subscription-auth/usage.mjs'), resolve(directory, 'functions/_private/usage.mjs'));
   copyFileSync(resolve(root, 'subscription-auth/middleware.js'), resolve(directory, 'functions/_middleware.js'));
-  for (const [from, to] of [['portal.html', 'index.html'], ['portal.css', 'portal.css'], ['portal.js', 'portal.js'], ['inventory.js', 'inventory.js'], ['inventory.css', 'inventory.css']]) {
-    copyFileSync(resolve(root, 'subscription-auth', from), resolve(directory, to));
-  }
+  writePortalAssets(directory);
   for (const name of ['subscriptions.json', 'global-extension.js', 'nodes.yaml', '_redirects']) rmSync(resolve(directory, name), { force: true });
   writeFileSync(resolve(directory, '_routes.json'), JSON.stringify({ version: 1, include: ['/*'], exclude: [] }) + '\n');
   // Pages excludes functions/ from static uploads; private modules live there too.

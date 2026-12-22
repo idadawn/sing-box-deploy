@@ -372,11 +372,17 @@ async function loadAdmin() {
   );
   view('adminView');
 }
+// Legacy inventory scripts expose load/clear but expect the removed routeCenter DOM.
+// Keep login, subscriptions and logout independent of a missing or outdated admin UI.
+function inventoryUI() {
+  const ui = window.egressInventory;
+  return typeof ui?.canLeave === 'function' ? ui : null;
+}
 function clearAdmin() {
   for (const k of ['accountOverview', 'adminAccountDetail', 'adminSharedUsage']) $(k).replaceChildren();
   $('adminAccount').replaceChildren(new Option('全部账号', ''));
   $('adminLink').hidden = $('inventoryLink').hidden = true;
-  window.egressInventory.clear();
+  inventoryUI()?.clear();
 }
 function clearSession() {
   sessionRevision++;
@@ -410,16 +416,21 @@ async function load() {
   const id = ++requestId;
   const data = await api('/api/me');
   if (id !== requestId) return;
-  if (currentUser?.username !== data.username || !data.is_admin) clearAdmin();
+  if (currentUser && (currentUser.username !== data.username || !data.is_admin)) clearAdmin();
+  const inventory = inventoryUI();
   currentUser = { username: data.username, is_admin: data.is_admin };
   $('accountName').textContent = data.username.toUpperCase();
   $('profileMenu').setAttribute('aria-label', data.username.toUpperCase() + ' 的账号菜单');
   $('avatar').textContent = data.username.slice(0, 2).toUpperCase();
   $('adminLink').hidden = !data.is_admin || !data.usage?.account_mode;
-  $('inventoryLink').hidden = !data.is_admin;
-  if (location.hash === '#inventory' && data.is_admin) {
+  $('inventoryLink').hidden = !data.is_admin || !inventory;
+  if (data.is_admin && !inventory) {
+    if (location.hash === '#inventory') history.replaceState(null, '', location.pathname + location.search);
+    message('出口台账未能加载，请刷新页面后重试。', true);
+  }
+  if (location.hash === '#inventory' && data.is_admin && inventory) {
     view('inventoryView');
-    await window.egressInventory.load();
+    await inventory.load();
     return;
   }
   if (location.hash === '#admin' && data.is_admin && data.usage?.account_mode) return loadAdmin();
@@ -510,12 +521,13 @@ $('rotate').onclick = (e) => {
   });
 };
 window.addEventListener('hashchange', (event) => {
-  if (!window.egressInventory.canLeave()) {
+  const inventory = inventoryUI();
+  if (inventory && !inventory.canLeave()) {
     history.replaceState(null, '', event.oldURL);
     return;
   }
   $('passwordForm').reset();
-  window.egressInventory.clear();
+  inventory?.clear();
   message();
   window.scrollTo(0, 0);
   load().catch(loadError);

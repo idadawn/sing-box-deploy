@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { buildFixture, demoPassword } from './auth-fixture.mjs';
 
 const directory = mkdtempSync(resolve(tmpdir(), 'cody-auth-runtime-'));
@@ -51,11 +51,16 @@ try {
   const ids = [...home.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
   assert.equal(new Set(ids).size, ids.length, 'Portal IDs must be unique');
   for (const name of ['portal.js', 'inventory.js', 'portal.css', 'inventory.css']) {
-    assert.ok(home.includes('"/' + name + '"'), 'Missing portal asset ' + name);
-    const asset = await request('/' + name);
+    const source = readFileSync(resolve('subscription-auth', name), 'utf8');
+    const hash = createHash('sha256').update(source).digest('hex').slice(0, 16);
+    const path = '/' + name + '?v=' + hash;
+    assert.ok(home.includes('"' + path + '"'), 'Missing versioned portal asset ' + name);
+    assert.ok(!home.includes('"/' + name + '"'), 'Stale unversioned reference to ' + name);
+    const asset = await request(path);
     assert.equal(asset.status, 200, name);
+    assert.match(asset.headers.get('Cache-Control'), /no-store/);
     const code = await asset.text();
-    assert.equal(code, readFileSync(resolve('subscription-auth', name), 'utf8'), name);
+    assert.equal(code, source, name);
     if (name.endsWith('.js')) {
       for (const [, id] of code.matchAll(/\$\(['"]([\w-]+)['"]\)/g)) {
         assert.ok(ids.includes(id), name + ' references missing #' + id);

@@ -7,6 +7,8 @@ export function overlay(original) {
     async fetch(request,env,ctx) {
       const url=new URL(request.url), path=url.pathname;
       try {
+        // Older base workers serve inventory files with a four-hour public cache lifetime.
+        if (path==='/inventory.js' || path==='/inventory.css') return secure(await original.fetch(request,env,ctx));
         if (path==='/api/admin/egress-routes' || path==='/api/admin/egress-inventory') return inventoryAdmin(request,env);
         if (path==='/api/agent/egress') return agentRequest(request,env);
         if (path==='/api/agent/meta') {
