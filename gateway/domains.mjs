@@ -60,7 +60,7 @@ export const ipChecks = [
 
 // Match the socket owner. Shared runtimes, terminals and browsers are not AI identities.
 export const aiProcesses = [
-  String.raw`PROCESS-NAME-REGEX,(?i)^(codex|codex-cli|codex-app-server|codex-code-mode-host|chatgpt|claude|claude[ -]code|cursor|cursor-agent|cursoragent|gemini|gemini-cli|gemini-node)(\.exe)?$`,
+  String.raw`PROCESS-NAME-REGEX,(?i)^(codex|codex-cli|codex-app-server|codex-code-mode-host|chatgpt|claude|claude[ -]code|cursor|cursor-agent|cursoragent|gemini|gemini-cli|gemini-node|language_server)(\.exe)?$`,
   String.raw`PROCESS-NAME-REGEX,(?i)^(codex|claude|cursor|gemini|chatgpt) helper( \([^)]+\))?(\.exe)?$`,
   String.raw`PROCESS-NAME-REGEX,(?i)^codex \(aperitif( renderer)?\)$`,
   String.raw`PROCESS-PATH-REGEX,(?i)^.*/(codex|claude|cursor|gemini)\.app/Contents/(MacOS|Frameworks|Resources)/.+$`,
