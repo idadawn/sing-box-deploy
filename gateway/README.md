@@ -5,7 +5,9 @@
 | 流量 | 去向 |
 | --- | --- |
 | AI 域名、AI 应用的公网连接、Clash Verge 首页 IP 查询 | 仅所选个人线路的美国 ISP |
-| 国外媒体、Telegram、GitHub、苹果、微软、谷歌 | 默认东京，可分别切换到美国 |
+| 美国支付（PayPal、Stripe、Google Pay、Amazon、卡组织等），Apple 账户登录、购买、订阅与礼品卡 | 仅所选个人线路的美国 ISP |
+| Apple 公证（notarytool、stapler、App Store Connect） | 直连 |
+| 国外媒体、Telegram、GitHub、其他苹果服务、微软、谷歌 | 默认东京，可分别切换到美国 |
 | 中国大陆域名和 IP | 直连，由国内 DNS 解析 |
 | 其他公网流量 | 默认东京，未分类流量跟随「节点选择」 |
 | 公司内网 | 由本机已有 WireGuard 路由处理 |
@@ -13,6 +15,8 @@
 账号决定可选线路、节点凭据和用量归属。线路决定 ISP 出口。东京使用每个账号独立的入口凭据，门户用量只统计原网关。v2rayNG 和 Shadowrocket 链接为节点订阅，不附带 Clash 规则。
 
 国内分流使用 MetaCubeX 的 `geosite/cn` 和 `geoip/cn`，排在广告拦截之后、各服务分组之前。未命中任何列表的域名最后经海外 DNS 解析，结果属于大陆 IP 时也直连。DeepSeek、百炼 DashScope、Kimi、豆包等国内 AI 直连，AI 应用自身访问 DeepSeek 和百炼时也直连。其余 AI 规则优先于国内列表。
+
+「美国支付」没有东京和直连选项，美国节点均不可用时支付请求失败。名单在 [domains.mjs](domains.mjs) 的 `usPayment`，另加 MetaCubeX 的 PayPal 和 Stripe 列表，排在广告拦截之前。它覆盖支付接口、收银台和卡验证，商家自己的网站仍按普通规则走。需要整站走美国的商家，把域名加入名单。Apple 的应用下载、音乐和视频走「苹果服务」，避免消耗 ISP 流量。
 
 在 Clash 的「代理」中，带地区名的「自动选择」只在同一地区的 Hysteria2 和 Trojan 之间测速，每 5 分钟检查一次，切换容差为 30 毫秒。也可手动指定协议。美国节点均不可用时，已识别的 AI 请求失败。即使切换其他组，AI 组也没有东京和直连选项。首页 IP 反映这条线路的美国出口，普通网站仍会看到各自分组的实际出口。
 
