@@ -177,7 +177,8 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 AGENT = "sing-box-deploy/1.0 (line-egress)"
-CATEGORIES = ("anthropic", "openai", "google-gemini", "cursor", "windsurf", "perplexity", "xai", "deepseek")
+CATEGORIES = ("anthropic", "openai", "google-gemini", "cursor", "windsurf", "perplexity", "xai",
+              "deepseek", "category-ai-!cn")
 
 
 def snapshot(opener):

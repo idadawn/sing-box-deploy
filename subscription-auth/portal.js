@@ -182,6 +182,9 @@ function usageBox(usage = {}, kind, detail = false) {
   }
   return box;
 }
+function lineName(id) {
+  return currentUser?.lineLabels?.get(id) || id.toUpperCase();
+}
 function routingDetails(entry) {
   const box = $('routing');
   box.replaceChildren();
@@ -194,19 +197,20 @@ function routingDetails(entry) {
   const summary = el('section', 'routing-summary');
   summary.append(el('h3', '', '智能分流'));
   for (const [glyph, title, destination] of [
-    ['spark', 'AI 服务', '洛杉矶 · ' + entry.id.toUpperCase() + ' ISP'],
-    ['globe', '其他公网流量', '东京'],
+    ['spark', 'AI 与首页 IP', '洛杉矶 · ' + lineName(entry.id) + ' ISP'],
+    ['globe', '其他公网流量', '默认东京'],
     ['network', '公司内网', 'WireGuard'],
   ]) {
     const row = el('div', 'destination');
     row.append(icon(glyph), el('span', '', title), icon('arrow'), el('strong', '', destination));
     summary.append(row);
   }
+  summary.append(el('p', 'hint', '默认自动选择协议。可在 Clash 中为媒体、Telegram 等单独切换地区。'));
   box.append(summary);
 }
 const clients = { clash: 'Clash', v2: 'v2rayNG', shadowrocket: 'Shadowrocket' };
 function subscription(entry) {
-  const name = entry.id.toUpperCase();
+  const name = lineName(entry.id);
   $('lineKind').textContent = '个人 ISP';
   $('lineTitle').textContent = name;
   $('lineAddress').textContent = entry.host || '';
@@ -290,11 +294,11 @@ function renderHome(data) {
     const b = button('', () => select(entry), 'line');
     const title = el('div');
     title.append(
-      el('strong', '', entry.id.toUpperCase()),
+      el('strong', '', lineName(entry.id)),
       el('small', '', entry.id === data.username ? '我的 ISP' : '个人 ISP'),
     );
     b.dataset.line = entry.id;
-    b.append(initials(entry.id), title, icon('right'));
+    b.append(initials(lineName(entry.id)), title, icon('right'));
     $('entries').append(b);
   }
   select(initial);
@@ -398,7 +402,11 @@ async function load() {
   if (id !== requestId) return;
   if (currentUser && (currentUser.username !== data.username || !data.is_admin)) clearAdmin();
   const inventory = inventoryUI();
-  currentUser = { username: data.username, is_admin: data.is_admin };
+  currentUser = {
+    username: data.username,
+    is_admin: data.is_admin,
+    lineLabels: new Map(data.entries.map((entry) => [entry.id, entry.line_label])),
+  };
   $('accountName').textContent = data.username.toUpperCase();
   $('profileMenu').setAttribute('aria-label', data.username.toUpperCase() + ' 的账号菜单');
   $('avatar').textContent = data.username.slice(0, 2).toUpperCase();

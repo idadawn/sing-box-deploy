@@ -12,12 +12,20 @@ export const ai = [
   "+.together.xyz", "+.fireworks.ai", "+.replicate.com", "+.replicate.delivery",
   "+.stability.ai", "+.midjourney.com", "+.cursor.com", "+.cursor.sh",
   "+.codeium.com", "+.windsurf.com", "+.qwen.ai", "+.dashscope.aliyuncs.com",
-  "+.tavily.com", "+.exa.ai"
+  "+.tavily.com", "+.exa.ai", "+.chatgptusercontent.com", "+.openai-cdn.com",
+  "+.waa-pa.clients6.google.com", "+.ai.google.com", "+.hf.co", "+.hf.space",
+  "+.huggingface.co", "+.huggingfaceusercontent.com", "+.copilot-telemetry.githubusercontent.com",
+  "+.copilot-telemetry-service.githubusercontent.com", "+.notebooklm.google.com"
+];
+
+// Clash Verge Rev rotates through these exact hosts for the home IP card.
+export const ipChecks = [
+  "api.ip.sb", "ipapi.co", "api.ipapi.is", "ipwho.is", "ip.api.skk.moe", "get.geojs.io"
 ];
 
 export const categories = [
   "anthropic", "openai", "google-gemini", "cursor",
-  "windsurf", "perplexity", "xai", "deepseek"
+  "windsurf", "perplexity", "xai", "deepseek", "category-ai-!cn"
 ];
 
 export const infra = [

@@ -1,7 +1,7 @@
 import { parse, stringify } from '../cloudflare-pages-sub/node_modules/yaml/browser/index.js';
-import { ai, categories, infra } from './domains.mjs';
+import { ai, categories, infra, ipChecks } from './domains.mjs';
 
-// The gateway fetches all eight lists from a single immutable GitHub revision.
+// The gateway fetches all lists from a single immutable GitHub revision.
 // Validate the entire upload before replacing the last known good D1 row.
 export async function refresh(db, {commit, sources}) {
   if (typeof commit!=='string' || !/^[0-9a-f]{40}$/.test(commit)) throw Error('Invalid commit');
@@ -14,8 +14,10 @@ export async function refresh(db, {commit, sources}) {
     return rows;
   });
   const payload = [...new Set([...ai, ...lists.flat()])].sort();
-  if (!lists[0].includes('+.anthropic.com') || !lists[1].includes('+.openai.com') ||
-      payload.some(x=>['+.google.com','+.googleapis.com','+.youtube.com','+.googlevideo.com','+.github.com','+.cloudflare.com'].includes(x)) ||
+  const byName = Object.fromEntries(categories.map((name,i)=>[name,lists[i]]));
+  if (!byName.anthropic.includes('+.anthropic.com') || !byName.openai.includes('+.openai.com') ||
+      !byName['category-ai-!cn'].includes('+.huggingface.co') ||
+      payload.some(x=>['google.com','googleapis.com','youtube.com','googlevideo.com','github.com','cloudflare.com'].includes(x.toLowerCase().replace(/^\+\./,''))) ||
       payload.length < 80 || payload.length > 5000) throw Error('Incomplete rules');
   const updated = Math.floor(Date.now()/1000);
   await db.prepare('INSERT INTO travel_meta(id,commit_id,updated,payload) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET commit_id=excluded.commit_id,updated=excluded.updated,payload=excluded.payload')
@@ -23,50 +25,118 @@ export async function refresh(db, {commit, sources}) {
   return {updated, commit, count:payload.length};
 }
 
-export async function readRules(db) {
+export async function aiSnapshot(db) {
   const snapshot = await db.prepare('SELECT payload, commit_id FROM travel_meta WHERE id=1').first();
+  if (!snapshot) return null;
+  const domains = JSON.parse(snapshot.payload);
+  if (!Array.isArray(domains) || domains.length < 80 || domains.length > 5000 ||
+      !domains.includes('+.openai.com') || !domains.includes('+.anthropic.com')) return null;
+  return {domains, commit:snapshot.commit_id};
+}
+
+export async function readRules(db) {
+  const snapshot = await aiSnapshot(db);
   if (!snapshot) return new Response('Rules not ready', {status:503});
-  return new Response(JSON.parse(snapshot.payload).join('\n')+'\n', {headers:{
+  return new Response(snapshot.domains.join('\n')+'\n', {headers:{
     'Content-Type':'text/plain; charset=utf-8', 'Cache-Control':'public, max-age=300',
-    'X-Rule-Revision':snapshot.commit_id, 'X-Content-Type-Options':'nosniff'
+    'X-Rule-Revision':snapshot.commit, 'X-Content-Type-Options':'nosniff'
   }});
 }
 
-export function profile(text, origin, tokyo) {
+const personal = '🤖 AI 服务', normal = '🚀 节点选择', ipInfo = '🔎 IP 信息';
+const autoUS = '♻️ 自动选择 · 美国', autoJP = '♻️ 自动选择 · 东京';
+const cleanup = '🍃 应用净化', other = '🐟 漏网之鱼';
+const telegram = '📲 Telegram';
+
+// Specific services precede their parent lists (GitHub in Microsoft, YouTube in Google).
+// Common suffixes also work during a cold start with no downloaded media rules yet.
+const services = [
+  [telegram, ['telegram'], ['telegram.org','telegram.me','t.me','telegram-cdn.org']],
+  ['💻 GitHub', ['github'], ['github.com','githubusercontent.com','githubassets.com','ghcr.io']],
+  ['🍎 苹果服务', ['apple'], ['apple.com','icloud.com','apple-dns.net']],
+  ['Ⓜ️ 微软服务', ['microsoft'], ['microsoft.com','microsoftonline.com','live.com','office.com','bing.com']],
+  ['🌍 国外媒体', ['category-entertainment','category-media'],
+    ['youtube.com','youtube-nocookie.com','youtu.be','ytimg.com','googlevideo.com','youtubei.googleapis.com',
+      'netflix.com','nflxvideo.net','disneyplus.com','spotify.com','twitch.tv','tiktok.com','primevideo.com']],
+  ['🌐 谷歌服务', ['google'], ['google.com','googleapis.com','gstatic.com','googleusercontent.com']]
+];
+
+function auto(name, proxies) {
+  return {name, type:'url-test', proxies, hidden:true, tolerance:30,
+    url:'https://cp.cloudflare.com/generate_204', interval:300, timeout:5000, 'empty-fallback':'REJECT'};
+}
+
+function select(name, proxies) {
+  return {name, type:'select', proxies, 'empty-fallback':'REJECT'};
+}
+
+function groups(la, jp) {
+  const us = la.map(n=>n.name), tokyo = jp.map(n=>n.name);
+  const options = [autoJP, autoUS, ...tokyo, ...us];
+  const locked = [autoUS, ...us];
+  return [
+    select(normal, options), select(personal, locked),
+    ...services.map(([name])=>select(name, options)),
+    select(ipInfo, locked), select(cleanup, ['REJECT',autoJP,autoUS]),
+    select(other, [normal,autoJP,autoUS]), auto(autoUS, us), auto(autoJP, tokyo)
+  ];
+}
+
+function metaRule(name, network=false) {
+  const path = (network?'geoip/':'geosite/') + name + '.mrs';
+  return {type:'http', behavior:network?'ipcidr':'domain', format:'mrs', interval:86400,
+    url:'https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/'+path,
+    path:'./ruleset/travel/'+path, proxy:autoJP};
+}
+
+export function profile(text, origin, tokyo, snapshot, label) {
   const cfg = parse(text, {maxAliasCount:50});
   const la = cfg.proxies;
   if (cfg.mode !== 'rule' || la?.length !== 2 || !['hysteria2','trojan'].every(t=>la.some(p=>p.type===t))) {
     throw Error('Select exactly one ISP');
   }
-  const personal = 'US-AI', normal = 'JP-DEFAULT';
-  const group = (name, nodes) => ({name, type:'fallback', proxies:nodes,
-    url:'https://cp.cloudflare.com/generate_204', interval:300, timeout:5000, 'empty-fallback':'REJECT'});
+  if (!snapshot?.domains?.length) throw Error('Missing AI snapshot');
   const nodes = la.slice().sort((a,b)=>a.type===b.type?0:a.type==='hysteria2'?-1:1);
+  if (label) for (const node of nodes) node.name=label+(node.type==='trojan'?'-TJ':'-HY2');
   if (!tokyo || !tokyo.host || !tokyo.hy2 || !tokyo.trojan || !tokyo.obfs) throw Error('Tokyo unavailable');
   const common={server:tokyo.address || tokyo.host, sni:tokyo.host, udp:true,'skip-cert-verify':false};
   const jp=[];
   if (tokyo.udp !== 0) jp.push({...common,name:'TOKYO-HY2',type:'hysteria2',port:tokyo.udp||443,password:tokyo.hy2,obfs:'salamander','obfs-password':tokyo.obfs,alpn:['h3']});
   jp.push({...common,name:'TOKYO-TJ',type:'trojan',port:tokyo.tcp||443,password:tokyo.trojan,alpn:['http/1.1']});
   cfg.proxies = [...nodes, ...jp];
-  const groups = [group(personal,nodes.map(n=>n.name)),group(normal,jp.map(n=>n.name))];
   if (Array.isArray(cfg.dns['fake-ip-filter']) && !cfg.dns['fake-ip-filter'].includes(tokyo.host)) cfg.dns['fake-ip-filter'].push(tokyo.host);
-  cfg['proxy-groups']=groups;
+  cfg['proxy-groups']=groups(nodes, jp);
   const original=cfg['rule-providers'], providers={};
-  for (const name of ['loyalsoldier-private','loyalsoldier-lancidr','loyalsoldier-reject']) {
+  for (const name of ['loyalsoldier-private','loyalsoldier-lancidr','loyalsoldier-reject','loyalsoldier-proxy']) {
     if (!original[name]) throw Error('Missing local rule set');
-    providers[name]={...original[name],proxy:normal};
+    providers[name]={...original[name],proxy:autoJP};
   }
   providers['travel-infra']={type:'inline',behavior:'classical',payload:infra.map(n=>'PROCESS-NAME,'+n)};
   providers['travel-ai']={type:'http',behavior:'domain',format:'text',interval:86400,
-    url:origin+'/rules/travel-ai.txt',path:'./ruleset/travel/ai.txt',proxy:normal};
-  providers['travel-base']={type:'inline',behavior:'domain',payload:ai};
+    url:origin+'/rules/travel-ai.txt',path:'./ruleset/travel/ai.txt',proxy:autoJP};
+  // Keep the last validated daily snapshot in the profile, even on a new device without a cache.
+  providers['travel-base']={type:'inline',behavior:'domain',payload:[...new Set([...ai,...snapshot.domains])]};
+  const split=[];
+  for (const [name,lists,domains] of services) {
+    for (const domain of domains) split.push('DOMAIN-SUFFIX,'+domain+','+name);
+    for (const list of lists) {
+      providers['meta-'+list]=metaRule(list);
+      split.push('RULE-SET,meta-'+list+','+name);
+    }
+  }
+  providers['meta-telegram-ip']=metaRule('telegram',true);
+  split.push('RULE-SET,meta-telegram-ip,'+telegram+',no-resolve');
   cfg['rule-providers']=providers;
-  const priority=cfg.rules.filter(r=> !/^(MATCH|FINAL|GEOIP|RULE-SET),/.test(r) && /,(DIRECT|REJECT)(,no-resolve)?$/.test(r));
-  const services=['RULE-SET,travel-base','RULE-SET,travel-ai'];
-  cfg.rules=[...priority,'RULE-SET,loyalsoldier-private,DIRECT','RULE-SET,loyalsoldier-lancidr,DIRECT,no-resolve',
-    ...services.map(s=>s+','+personal), 'OR,('+services.map(s=>'('+s+')').join(',')+'),REJECT',
-    'RULE-SET,travel-infra,DIRECT','RULE-SET,loyalsoldier-reject,REJECT','GEOIP,LAN,DIRECT',
-    'MATCH,'+normal,'MATCH,REJECT'];
+  const priority=cfg.rules.filter(r=> !/^(MATCH|FINAL|GEOIP),/.test(r) && !r.includes('RULE-SET,') && /,(DIRECT|REJECT)(,no-resolve)?$/.test(r));
+  const locked=['RULE-SET,travel-base','RULE-SET,travel-ai'];
+  cfg.rules=[
+    ...priority.filter(r=>r.endsWith(',REJECT')),
+    ...locked.map(s=>s+','+personal), 'OR,('+locked.map(s=>'('+s+')').join(',')+'),REJECT',
+    ...ipChecks.map(host=>'DOMAIN,'+host+','+ipInfo),
+    ...priority.filter(r=>!r.endsWith(',REJECT')),
+    'RULE-SET,loyalsoldier-private,DIRECT','RULE-SET,loyalsoldier-lancidr,DIRECT,no-resolve',
+    'RULE-SET,travel-infra,DIRECT','RULE-SET,loyalsoldier-reject,'+cleanup,'GEOIP,LAN,DIRECT,no-resolve',
+    ...split, 'RULE-SET,loyalsoldier-proxy,'+normal, 'MATCH,'+other,'MATCH,REJECT'];
   const policy=cfg.dns['nameserver-policy'];
   for (const k of Object.keys(policy)) {
     if (k.startsWith('geosite:cn') || k.startsWith('+.paypal')) delete policy[k];
@@ -75,6 +145,7 @@ export function profile(text, origin, tokyo) {
   policy['rule-set:loyalsoldier-private']=['system'];
   policy['geosite:private']=['system'];
   for (const key of ['travel-base','travel-ai']) policy['rule-set:'+key]=resolve(personal);
+  for (const host of ipChecks) policy[host]=resolve(ipInfo);
   cfg.dns['proxy-server-nameserver']=['system'];
   cfg.dns.nameserver=resolve(normal);
   cfg.dns.fallback=[];

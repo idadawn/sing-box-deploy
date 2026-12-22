@@ -289,7 +289,7 @@
       ...routes.lines.map((line) => {
         const r = el('tr'),
           job = routes.jobs.find((j) => j.line === line);
-        cell(r, '个人线路', line.toUpperCase());
+        cell(r, '个人线路', lineName(line));
         cell(r, '当前出口', job?.active ? cellText(job.active) : '网关原配置');
         const change = cell(r, '最近任务', job ? cellText(job.candidate) : '—');
         if (job?.reason) change.append(el('small', 'reason', reasons[job.reason] || job.reason));
@@ -620,7 +620,7 @@
     );
     $('routeLine').replaceChildren(
       new Option('选择个人线路', ''),
-      ...routes.lines.map((l) => new Option(l.toUpperCase(), l)),
+      ...routes.lines.map((l) => new Option(lineName(l), l)),
     );
     if (routes.lines.includes(entry.account)) $('routeLine').value = entry.account;
     const keys = protocols.filter((k) => endpoint.protocols[k]);
@@ -650,7 +650,7 @@
           : '当前出口为' + (job?.active ? ' ' + cellText(job.active) : '网关原配置') + '。';
     $('routeNotice').textContent =
       '使用' +
-      (line ? ' ' + line.toUpperCase() + ' ' : '该') +
+      (line ? ' ' + lineName(line) + ' ' : '该') +
       '线路的所有人都会切换。网关重载可能导致短暂重连，东京和内网不变。' +
       (key === 'https' ? '' : '该上游协议本身不加密。');
   }
@@ -678,7 +678,7 @@
       if (!current()) return;
       dismiss($('routeDialog'));
       tab(true);
-      message('已提交 ' + line.toUpperCase() + '，等待网关检测');
+      message('已提交 ' + lineName(line) + '，等待网关检测');
       await refreshRoutes();
       if (current() && routes?.ready) reveal($('routeRows').children[routes.lines.indexOf(line)]);
     });
