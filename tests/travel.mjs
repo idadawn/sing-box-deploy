@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {parse} from '../cloudflare-pages-sub/node_modules/yaml/browser/index.js';
-import {profile,refresh,readRules} from '../gateway/travel.mjs';
+import {profile,refresh,readRules,aiSnapshot} from '../gateway/travel.mjs';
 import {overlay} from '../gateway/overlay.mjs';
 import {subscriptionToken} from '../subscription-auth/auth.mjs';
 import {categories} from '../gateway/domains.mjs';
@@ -9,37 +9,21 @@ const portal='https://example.org';
 const source=JSON.stringify({
   mode:'rule',proxies:[{type:'trojan',name:'a'},{type:'hysteria2',name:'b'}],
   dns:{'nameserver-policy': {'+.lan':['system'], 'geosite:cn,private':['obsolete']}},
-  'rule-providers':Object.fromEntries(['private','lancidr','reject'].map(k=>['loyalsoldier-'+k,{proxy:'obsolete'}])),
+  'rule-providers':Object.fromEntries(['private','lancidr','reject','proxy'].map(k=>['loyalsoldier-'+k,{proxy:'obsolete'}])),
   rules:['DOMAIN-SUFFIX,local,DIRECT','IP-CIDR,10.0.0.0/8,DIRECT,no-resolve',
-    'DOMAIN-SUFFIX,youtube.com,obsolete','GEOIP,CN,DIRECT','MATCH,obsolete']
+    'DOMAIN-SUFFIX,youtube.com,obsolete','OR,((RULE-SET,travel-base),(RULE-SET,travel-ai)),REJECT',
+    'GEOIP,CN,DIRECT','MATCH,obsolete']
 });
 const tokyo={host:'jp.example.org',trojan:'test-tj',hy2:'test-hy',obfs:'test-obfs'};
-const text=profile(source,portal,tokyo), d=parse(text);
-assert.equal(d.proxies.length,4);
-assert.equal(text.includes('obsolete'),false);
-assert.equal(text.includes(tokyo.trojan),true);
-assert.equal(d.rules[1],'IP-CIDR,10.0.0.0/8,DIRECT,no-resolve');
-assert.equal(d.rules.at(-2),'MATCH,JP-DEFAULT');
-assert.ok(d.rules.includes('RULE-SET,travel-ai,US-AI'));
-assert.ok(d['rule-providers']['travel-base'].payload.includes('+.claude.ai'));
-assert.equal(d['rule-providers']['travel-ai'].interval,86400);
-assert.ok(d['proxy-groups'].every(g=>!g.proxies.includes('DIRECT')));
-assert.equal(d['proxy-groups'][0].proxies.join(),'b,a');
-assert.equal(d['proxy-groups'][1].proxies.join(),'TOKYO-HY2,TOKYO-TJ');
-const tcp=parse(profile(source,portal,{...tokyo,tcp:80,udp:0}));
-assert.equal(tcp.proxies.length,3);
-assert.equal(tcp.proxies[2].port,80);
-assert.equal(tcp.proxies[2]['skip-cert-verify'],false);
-assert.throws(()=>profile(source,portal,{}));
-assert.throws(()=>profile('{}',portal,tokyo));
-
 let record,fail=false;
 const db={prepare:()=>({bind:(commit_id,updated,payload)=>({run:()=>{record={commit_id,updated,payload};}}),first:()=>record})};
 const sha='a'.repeat(40);
 const snapshot=()=>({
   commit:sha,
   sources:Object.fromEntries(categories.map(key=>{
-    const list=['+.'+key+'.com',...Array.from({length:6},(_,i)=>i+'.'+key+'.test')];
+    const slug=key.replace('!','');
+    const list=['+.'+slug+'.com',...Array.from({length:6},(_,i)=>i+'.'+slug+'.test')];
+    if(key==='category-ai-!cn')list.push('+.huggingface.co','+.new-assistant.example');
     if(fail&&key==='openai')list.push('MATCH,DIRECT');
     return [key,list.join('\n')];
   }))
@@ -47,10 +31,74 @@ const snapshot=()=>({
 assert.equal((await readRules(db)).status,503);
 assert.ok((await refresh(db,snapshot())).count>80);
 const copy=record;
+const incomplete=snapshot();
+delete incomplete.sources['category-ai-!cn'];
+await assert.rejects(refresh(db,incomplete));
+const tooBroad=snapshot();
+tooBroad.sources.anthropic+='\n+.google.com';
+await assert.rejects(refresh(db,tooBroad));
 fail=true;
 await assert.rejects(refresh(db,snapshot()));
 assert.equal(record,copy);
 assert.equal((await readRules(db)).headers.get('X-Rule-Revision'),sha);
+const known=await aiSnapshot(db);
+const text=profile(source,portal,tokyo,known), d=parse(text);
+assert.equal(d.proxies.length,4);
+assert.equal(text.includes('obsolete'),false);
+assert.equal(text.includes(tokyo.trojan),true);
+assert.ok(d.rules.includes('IP-CIDR,10.0.0.0/8,DIRECT,no-resolve'));
+assert.equal(d.rules.at(-2),'MATCH,🐟 漏网之鱼');
+assert.ok(d.rules.includes('RULE-SET,travel-ai,🤖 AI 服务'));
+for (const domain of ['+.claude.ai','+.new-assistant.example','+.chatgptusercontent.com','+.huggingface.co'])
+  assert.ok(d['rule-providers']['travel-base'].payload.includes(domain),'embedded copy '+domain);
+assert.equal(d['rule-providers']['travel-ai'].interval,86400);
+const gs=Object.fromEntries(d['proxy-groups'].map(g=>[g.name,g]));
+const jp='♻️ 自动选择 · 东京', us='♻️ 自动选择 · 美国';
+for (const [name,nodes] of [[us,['b','a']],[jp,['TOKYO-HY2','TOKYO-TJ']]]) {
+  assert.equal(gs[name].type,'url-test');
+  assert.equal(gs[name].interval,300);
+  assert.deepEqual(gs[name].proxies,nodes);
+}
+for (const name of ['🚀 节点选择','🌍 国外媒体','📲 Telegram','💻 GitHub','🍎 苹果服务','Ⓜ️ 微软服务','🌐 谷歌服务']){
+  assert.equal(gs[name].type,'select');
+  assert.deepEqual(gs[name].proxies.slice(0,2),[jp,us]);
+}
+assert.equal(gs['🐟 漏网之鱼'].proxies[0],'🚀 节点选择');
+const leaves=name=>gs[name]?gs[name].proxies.flatMap(leaves):[name];
+for (const name of ['🤖 AI 服务','🔎 IP 信息']){
+  assert.equal(gs[name].proxies[0],us);
+  assert.deepEqual([...new Set(leaves(name))],['b','a']);
+}
+assert.ok(Object.values(gs).every(g=>g['empty-fallback']==='REJECT'&&!g.proxies.includes('DIRECT')));
+assert.ok(d.dns['nameserver-policy']['rule-set:travel-ai'].every(s=>s.endsWith('#🤖 AI 服务')));
+for(const host of ['api.ip.sb','ipapi.co','api.ipapi.is','ipwho.is','ip.api.skk.moe','get.geojs.io']){
+  assert.ok(d.rules.includes('DOMAIN,'+host+',🔎 IP 信息'));
+  assert.ok(d.dns['nameserver-policy'][host].every(s=>s.endsWith('#🔎 IP 信息')));
+}
+const order=(...keys)=>{
+  const indexes=keys.map(key=>d.rules.findIndex(r=>r.startsWith(key)));
+  assert.ok(indexes.every((v,i)=>v>=0&&(!i||v>indexes[i-1])),String(indexes));
+};
+order('RULE-SET,travel-base','RULE-SET,travel-ai','OR,','DOMAIN-SUFFIX,local,','RULE-SET,travel-infra',
+  'RULE-SET,loyalsoldier-reject','RULE-SET,meta-github','RULE-SET,meta-microsoft',
+  'DOMAIN-SUFFIX,youtube.com,🌍 国外媒体','RULE-SET,meta-google','RULE-SET,loyalsoldier-proxy','MATCH,');
+assert.equal(d['rule-providers']['meta-telegram-ip'].behavior,'ipcidr');
+for(const [name,r] of Object.entries(d['rule-providers'])) {
+  if(name.startsWith('meta-')){
+    assert.ok(r.url.startsWith('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/'));
+    assert.equal(r.format,'mrs');
+    assert.equal(r.interval,86400);
+  }
+}
+const tcp=parse(profile(source,portal,{...tokyo,tcp:80,udp:0},known));
+assert.equal(tcp.proxies.length,3);
+assert.equal(tcp.proxies[2].port,80);
+assert.equal(tcp.proxies[2]['skip-cert-verify'],false);
+assert.equal(JSON.stringify(tcp).includes('TOKYO-HY2'),false);
+assert.throws(()=>profile(source,portal,tokyo,null));
+assert.throws(()=>profile(source,portal,{},known));
+assert.throws(()=>profile('{}',portal,tokyo,known));
+
 // A legacy Pages base may leave the inventory scripts cacheable across upgrades.
 const legacyAssets=overlay({fetch:async req=>new Response(new URL(req.url).pathname,{
   headers:{'Cache-Control':'public, max-age=14400','ETag':'"legacy"'}
@@ -74,7 +122,9 @@ for(const [path,status] of [['/c?isp=tx&mode=us',400],['/c?mode=us&isp=x&isp=y',
 const user={username:'alice',scopes:'["bob","alice","tx"]',password_hash:'configured',token_version:'x'.repeat(43)};
 const env={
   SUB_AUTH_KEY:'test'.repeat(12),SUB_TOKYO_NODES:JSON.stringify({alice:tokyo}),
-  SUB_AUTH_DB:{prepare(){return {bind(){return {first:async()=>user}}}}}
+  SUB_AUTH_DB:{prepare(sql){
+    if(sql.includes('travel_meta'))return {first:async()=>record};
+    return {bind(){return {first:async()=>user}}}}}
 };
 const token=await subscriptionToken(user,env.SUB_AUTH_KEY);
 const entries=[{id:'alice',clash:'/c?isp=alice'},{id:'tx',kind:'tx-direct',clash:'/tx'},{id:'bob',clash:'/c?isp=bob'}];
@@ -82,6 +132,11 @@ const smart=overlay({fetch:async req=>{
   const u=new URL(req.url);
   if(u.pathname==='/api/me') return Response.json({username:'alice',entries});
   if(u.pathname==='/subscriptions.json') return Response.json(entries);
+  if(u.pathname==='/v2'){
+    if(u.searchParams.get('isp')!=='bob')return new Response('',{status:403});
+    const uris='trojan://BOB-TJ@example.org:443#BOB-TJ\nhysteria2://key@example.org:443#BOB-HY2';
+    return new Response(u.searchParams.get('raw')==='1'?uris:btoa(uris));
+  }
   if(u.pathname!=='/c')return new Response('wrong endpoint',{status:404});
   if(u.searchParams.has('mode') || req.method!=='GET')return new Response('bad request',{status:400});
   if(!['alice','bob'].includes(u.searchParams.get('isp')))return new Response('not allowed',{status:403});
@@ -115,4 +170,25 @@ assert.equal((await request('/c?isp=alice&mode=bad')).status,400);
 assert.equal((await request('/c?isp=alice&token='+token,'GET',{...env,SUB_TOKYO_NODES:'{}'})).status,403);
 assert.equal((await request('/c?isp=alice')).status,401);
 assert.equal((await request('/c?isp=eve&token='+token)).status,403);
+const renamed={...env,SUB_LINE_ALIASES:JSON.stringify({bob:'NORTH'})};
+const oldLink='/c?isp=bob&token='+token;
+const named=await request(oldLink,'GET',renamed);
+assert.equal(named.headers.get('Profile-Title'),'NORTH');
+assert.equal(named.headers.get('Content-Disposition'),'attachment; filename="north-smart.yaml"');
+const namedCfg=parse(await named.text());
+assert.deepEqual(namedCfg.proxies.slice(0,2).map(p=>p.name),['NORTH-HY2','NORTH-TJ']);
+assert.equal(namedCfg['proxy-groups'].find(g=>g.name===us).proxies.join(),'NORTH-HY2,NORTH-TJ');
+assert.equal((await request('/c?isp=north&token='+token,'GET',renamed)).status,403);
+const me=await (await request('/api/me','GET',renamed)).json();
+assert.equal(me.username,'alice');
+assert.equal(me.entries[1].line_label,'NORTH');
+assert.equal(me.entries[1].clash,'/c?isp=bob');
+for (const raw of [true,false]){
+  const res=await request('/v2?isp=bob'+(raw?'&raw=1':''),'GET',renamed);
+  const data=await res.text();
+  assert.equal(raw?data:atob(data),'trojan://BOB-TJ@example.org:443#NORTH-TJ\nhysteria2://key@example.org:443#NORTH-HY2');
+}
+assert.equal((await request('/v2?isp=north','GET',renamed)).status,403);
+record=null;
+assert.equal((await request(oldLink)).status,503);
 console.log('Smart routing, legacy links, ACL delegation, Tokyo TCP fallback and last good snapshot passed.');

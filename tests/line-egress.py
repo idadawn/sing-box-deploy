@@ -1,5 +1,6 @@
 """Local-only tests. Never signal a live system service."""
 import importlib.util
+import io
 import json
 import tempfile
 import time
@@ -9,6 +10,19 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location("agent", Path(__file__).resolve().parents[1]/"scripts"/"line-egress.py")
 agent = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(agent)
+
+
+class Rules:
+    def open(self, req, timeout):
+        if req.full_url.endswith("/git/ref/heads/meta"):
+            return io.BytesIO(json.dumps({"object": {"sha": "a"*40}}).encode())
+        assert "/"+"a"*40+"/geo/geosite/" in req.full_url
+        return io.BytesIO(b"+.example.org\n")
+
+
+snapshot = agent.snapshot(Rules())
+assert len(snapshot["sources"]) == 9 and "category-ai-!cn" in snapshot["sources"]
+
 config = {"inbounds": [], "outbounds": [
     {"tag": "isp-out-a", "type": "socks", "tcp_fast_open": True},
     {"tag": "isp-out-b", "type": "socks"}, {"tag": "direct", "type": "direct"}]}
