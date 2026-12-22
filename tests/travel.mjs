@@ -77,11 +77,10 @@ for (const domain of ['+.claude.ai','+.new-assistant.example','+.chatgptusercont
 assert.equal(d['rule-providers']['travel-ai'].interval,86400);
 const gs=Object.fromEntries(d['proxy-groups'].map(g=>[g.name,g]));
 const jp='♻️ 自动选择 · 东京', us='♻️ 自动选择 · 美国';
-for (const [name,nodes] of [[us,['b','a']],[jp,['TOKYO-HY2','TOKYO-TJ']]]) {
-  assert.equal(gs[name].type,'url-test');
-  assert.equal(gs[name].interval,300);
-  assert.deepEqual(gs[name].proxies,nodes);
-}
+// The US group carries AI and payments. Changes to the Tokyo group must leave it exactly as it is.
+const probe='https://cp.cloudflare.com/generate_204';
+assert.deepEqual(gs[us],{name:us,type:'url-test',proxies:['b','a'],hidden:true,tolerance:30,url:probe,interval:300,timeout:5000,'empty-fallback':'REJECT'});
+assert.deepEqual(gs[jp],{name:jp,type:'fallback',proxies:['TOKYO-HY2','TOKYO-TJ'],hidden:true,url:probe,interval:30,timeout:3000,'empty-fallback':'REJECT'});
 for (const name of ['🚀 节点选择','🌍 国外媒体','📲 Telegram','💻 GitHub','🍎 苹果服务','Ⓜ️ 微软服务','🌐 谷歌服务']){
   assert.equal(gs[name].type,'select');
   assert.deepEqual(gs[name].proxies.slice(0,2),[jp,us]);
@@ -90,6 +89,7 @@ assert.equal(gs['🐟 漏网之鱼'].proxies[0],'🚀 节点选择');
 const leaves=name=>gs[name]?gs[name].proxies.flatMap(leaves):[name];
 for (const name of ['🤖 AI 服务','🔎 IP 信息','💳 美国支付']){
   assert.equal(gs[name].proxies[0],us);
+  assert.deepEqual(gs[name].proxies,[us,'b','a']);
   assert.deepEqual([...new Set(leaves(name))],['b','a']);
 }
 // First matching domain rule, as the client evaluates them.
