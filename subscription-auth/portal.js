@@ -16,7 +16,7 @@ const paths = {
   arrow: 'M4 12h16m-6-6 6 6-6 6',
   plus: 'M12 4v16M4 12h16',
   close: 'M5 5l14 14M19 5 5 19',
-  check: 'M5 12l4 4L20 5',
+  spark: 'M10 3l2.5 7L20 13l-7.5 2.5L10 22l-2.5-6.5L1 13l6.5-3L10 3ZM19 2v6m-3-3h6',
   search: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5',
   copy: 'M9 9h11v12H9zM15 5V3H4v12h1.5',
   archive: 'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
@@ -98,8 +98,7 @@ let currentUser = null,
   sessionRevision = 0,
   requestId = 0;
 let lineId = '',
-  client = 'clash',
-  mode = '';
+  client = 'clash';
 if (invite) history.replaceState(null, '', location.pathname);
 function view(name) {
   const auth = ['loginView', 'activateView'].includes(name);
@@ -131,7 +130,7 @@ function usageBox(usage = {}, kind, detail = false) {
   usage = usage || {};
   const shared = kind === 'shared';
   const box = el('div', 'usage');
-  const key = el('div', 'usage-key', shared ? '公共套餐' : '个人流量');
+  const key = el('div', 'usage-key', shared ? '共享套餐' : '个人流量');
   key.prepend(icon(shared ? 'globe' : 'gauge'));
   const value = el('div', 'amount', formatTraffic(usage.used_bytes));
   if (usage.quota_bytes != null) value.append(el('span', '', formatTraffic(usage.quota_bytes)));
@@ -154,7 +153,7 @@ function usageBox(usage = {}, kind, detail = false) {
   if (usage.reset_at)
     notes.push(usage.reset_at * 1000 <= Date.now() ? '等待新账期' : '重置于 ' + localDate(usage.reset_at));
   if (!notes.length)
-    notes.push(usage.used_bytes == null ? '等待用量数据' : shared ? '所有账号共享' : '个人 ISP 与公共直出');
+    notes.push(usage.used_bytes == null ? '等待用量数据' : shared ? '所有账号共享' : '个人线路用量');
   box.append(el('p', 'hint', notes.join('，')));
   if (detail) {
     if (!shared)
@@ -183,22 +182,36 @@ function usageBox(usage = {}, kind, detail = false) {
   }
   return box;
 }
-const modes = [
-  ['', '原订阅', '沿用原有分流规则'],
-  ['travel', '旅行', 'AI 走洛杉矶，其他公网流量走东京'],
-  ['us', '美国直连', '所有公网流量直连'],
-  ['us-ai', '美国仅 AI', 'AI 走洛杉矶，其他公网流量直连'],
-];
+function routingDetails(entry) {
+  const box = $('routing');
+  box.replaceChildren();
+  if (client !== 'clash') {
+    const label = client === 'v2' ? 'v2rayN / v2rayNG' : 'Shadowrocket';
+    box.append(el('p', 'hint', label + ' 链接仅包含节点。要同时导入智能分流规则，请使用 Clash。'));
+    return;
+  }
+  if (entry.routing !== 'smart') return;
+  const summary = el('section', 'routing-summary');
+  summary.append(el('h3', '', '智能分流'));
+  for (const [glyph, title, destination] of [
+    ['spark', 'AI 服务', '洛杉矶 · ' + entry.id.toUpperCase() + ' ISP'],
+    ['globe', '其他公网流量', '东京'],
+    ['network', '公司内网', 'WireGuard'],
+  ]) {
+    const row = el('div', 'destination');
+    row.append(icon(glyph), el('span', '', title), icon('arrow'), el('strong', '', destination));
+    summary.append(row);
+  }
+  box.append(summary);
+}
 const clients = { clash: 'Clash', v2: 'v2rayNG', shadowrocket: 'Shadowrocket' };
 function subscription(entry) {
-  const direct = entry.kind === 'tx-direct',
-    name = direct ? '公共直出' : entry.id.toUpperCase();
-  $('lineKind').textContent = direct ? '公共线路' : '个人 ISP';
+  const name = entry.id.toUpperCase();
+  $('lineKind').textContent = '个人 ISP';
   $('lineTitle').textContent = name;
   $('lineAddress').textContent = entry.host || '';
   const paths = { clash: entry.clash, v2: entry.v2, shadowrocket: entry.shadowrocket || entry.v2 };
   if (!paths[client]) client = Object.keys(paths).find((k) => paths[k]);
-  const choices = entry.travel && client === 'clash' && !direct;
   $('clients').replaceChildren();
   for (const [key, label] of Object.entries(clients)) {
     if (!paths[key]) continue;
@@ -209,41 +222,14 @@ function subscription(entry) {
     b.setAttribute('aria-pressed', key === client);
     $('clients').append(b);
   }
-  $('modes').replaceChildren();
-  if (choices) {
-    for (const [key, title, description] of modes) {
-      const b = button(
-        '',
-        () => {
-          mode = key;
-          subscription(entry);
-        },
-        'mode',
-      );
-      b.setAttribute('aria-pressed', mode === key);
-      b.append(el('strong', '', title), el('span', '', description), icon('check'));
-      $('modes').append(b);
-    }
-  } else {
-    $('modes').append(
-      el(
-        'p',
-        'hint',
-        client === 'v2'
-          ? '适用于 v2rayN 和 Android 版 v2rayNG。'
-          : direct
-            ? '这条线路适合视频和下载。'
-            : '使用原订阅。旅行和美国分流模式可在 Clash 中选择。',
-      ),
-    );
-  }
+  routingDetails(entry);
   const url = new URL(paths[client], location.origin);
-  if (choices && mode) url.searchParams.set('mode', mode);
   const link = el('a', 'button primary', '导入 ' + clients[client]);
   link.prepend(icon('download'));
   link.rel = 'noopener noreferrer';
   link.referrerPolicy = 'no-referrer';
-  const suffix = choices && mode ? '&name=' + encodeURIComponent(name + ' · ' + mode) : '';
+  const suffix =
+    entry.routing === 'smart' && client === 'clash' ? '&name=' + encodeURIComponent(name + ' · 智能分流') : '';
   link.href =
     client === 'shadowrocket'
       ? 'shadowrocket://add/sub://' + btoa(url.href) + '?remark=' + encodeURIComponent(name)
@@ -258,8 +244,8 @@ function subscription(entry) {
   const extra = $('extraLinks');
   extra.replaceChildren();
   for (const [path, title] of [
-    [entry.extension, '复制 Clash Verge 全局扩展'],
-    [entry.shadowrocket_module, '复制 Telegram 分流模块'],
+    [client === 'clash' && entry.routing !== 'smart' && entry.extension, '复制 Clash Verge 全局扩展'],
+    [client === 'shadowrocket' && entry.shadowrocket_module, '复制 Telegram 分流模块'],
   ]) {
     if (path)
       extra.append(
@@ -275,12 +261,12 @@ function renderHome(data) {
   $('personalUsage').replaceChildren(usageBox(data.usage?.personal, 'personal'));
   $('sharedUsage').replaceChildren(usageBox(data.usage?.shared, 'shared'));
   $('quotaAlert').hidden = !data.usage?.shared?.over_quota;
-  const entries = data.entries;
+  const entries = data.entries.filter((entry) => entry.id !== 'tx' && entry.kind !== 'tx-direct');
   $('billingCycle').textContent = [
     data.usage?.shared?.source === 'kiwivm'
-      ? '公共套餐由全部账号共享，账期以 KiwiVM 为准。'
-      : '公共额度由全部账号共享。',
-    entries.some((e) => e.travel) ? '东京流量暂未计入用量。' : '',
+      ? '共享套餐由全部账号共享，账期以 KiwiVM 为准。'
+      : '套餐额度由全部账号共享。',
+    entries.some((e) => e.routing === 'smart') ? '东京流量暂未计入用量。' : '',
     '时间均为北京时间。',
   ].join('');
   $('entries').replaceChildren();
@@ -301,15 +287,14 @@ function renderHome(data) {
     subscription(entry);
   }
   for (const entry of entries) {
-    const direct = entry.kind === 'tx-direct';
     const b = button('', () => select(entry), 'line');
     const title = el('div');
     title.append(
-      el('strong', '', direct ? '公共直出' : entry.id.toUpperCase()),
-      el('small', '', direct ? '视频和下载' : entry.id === data.username ? '我的 ISP' : '个人 ISP'),
+      el('strong', '', entry.id.toUpperCase()),
+      el('small', '', entry.id === data.username ? '我的 ISP' : '个人 ISP'),
     );
     b.dataset.line = entry.id;
-    b.append(direct ? icon('globe') : initials(entry.id), title, icon('right'));
+    b.append(initials(entry.id), title, icon('right'));
     $('entries').append(b);
   }
   select(initial);
@@ -344,11 +329,7 @@ function adminOverview(data) {
   const notes = el('div', 'table-notes');
   notes.append(
     el('p', 'hint', '旧节点未归属流量 ' + formatTraffic(data.legacy?.used_bytes) + '，未分摊到个人。'),
-    el(
-      'p',
-      'hint',
-      '个人流量合计 ISP 和公共直出的上传与下载。整机账单还包含转发、协议和系统流量。时间均为北京时间。',
-    ),
+    el('p', 'hint', '个人流量为账号的上传与下载之和。整机账单还包含转发、协议和系统流量。时间均为北京时间。'),
   );
   box.append(table, notes);
 }
@@ -391,14 +372,13 @@ function clearSession() {
   $('profileMenu').removeAttribute('aria-label');
   lineId = '';
   client = 'clash';
-  mode = '';
   clearAdmin();
   for (const k of [
     'entries',
     'personalUsage',
     'sharedUsage',
     'importActions',
-    'modes',
+    'routing',
     'clients',
     'extraLinks',
     'accountName',

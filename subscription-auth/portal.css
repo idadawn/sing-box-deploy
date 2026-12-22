@@ -139,13 +139,14 @@ progress::-webkit-progress-value { background:var(--solid); border-radius:9px }
 .switch { display:flex; border-radius:10px; padding:4px; background:#f1f4fa; gap:4px }
 .switch button { flex:1; color:var(--muted); min-height:34px; background:none; border:1px solid transparent; font-size:13px; padding:6px 9px; border-radius:7px }
 .switch button[aria-pressed=true] { color:#1c49c7; background:white; border-color:var(--line); box-shadow:0 1px 4px #17366910; font-weight:620 }
-#modes { display:grid; gap:10px; margin:20px 0 23px; grid-template-columns:repeat(2,minmax(0,1fr)) }
-#modes>p { grid-column:1/-1 }
-.mode { display:grid; white-space:normal; gap:4px; grid-template-columns:1fr auto; align-items:start; text-align:left; padding:14px 16px }
-.mode span { grid-column:1/-1; font-size:13px; font-weight:400; color:var(--muted) }
-.mode .icon { grid-area:1/2; color:white; background:var(--solid); padding:2px; border-radius:50%; visibility:hidden }
-.mode[aria-pressed=true] { background:#f6f9ff; border-color:#507bff; color:var(--blue) }
-.mode[aria-pressed=true] .icon { visibility:visible }
+#routing { margin:21px 0 23px }
+.routing-summary h3 { margin:0 0 9px; font-size:15px }
+.destination { display:grid; align-items:center; grid-template-columns:18px minmax(94px,1fr) 18px minmax(0,1.25fr); gap:10px; padding:12px 0; font-size:14px }
+.destination+.destination { border-top:1px solid #edf1f7 }
+.destination .icon:first-child { color:var(--blue) }
+.destination:nth-of-type(2) .icon:first-child { color:var(--green) }
+.destination:nth-of-type(3) .icon:first-child,.destination .icon:nth-child(3) { color:var(--subtle) }
+.destination strong { font-weight:580; overflow-wrap:anywhere; text-align:right }
 #importActions>* { min-height:43px }
 #importActions a { flex:1 }
 #extraLinks:not(:empty) { display:flex; flex-wrap:wrap; gap:4px 16px; margin-top:13px }
@@ -234,9 +235,9 @@ dialog form { gap:0; display:block }
   .line-content,.box { padding:17px }
   .switch button { padding:6px 3px; font-size:12px }
   #lineHeader svg { width:min(62%,262px) }
-  #modes { grid-template-columns:1fr; gap:8px; margin:16px 0 }
-  .mode { padding:10px 12px }
-  .mode span { font-size:12px }
+  #routing { margin:17px 0 }
+  .destination { gap:7px; font-size:13px; grid-template-columns:16px minmax(82px,1fr) 14px minmax(0,1.5fr) }
+  .destination .icon { width:15px; height:15px }
   #adminUsage { grid-template-columns:1fr }
   #adminUsage>div+div { border:0; border-top:1px solid var(--line); padding-top:15px; margin-top:0 }
   table,tbody,tr { display:block }
