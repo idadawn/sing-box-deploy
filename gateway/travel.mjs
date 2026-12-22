@@ -47,6 +47,9 @@ const personal = '🤖 AI 服务', normal = '🚀 节点选择', ipInfo = '🔎 
 const autoUS = '♻️ 自动选择 · 美国', autoJP = '♻️ 自动选择 · 东京';
 const cleanup = '🍃 应用净化', other = '🐟 漏网之鱼';
 const telegram = '📲 Telegram', apple = '🍎 苹果服务', payment = '💳 美国支付';
+// Any domain label starting with "spacex" (spacex.com, spacexsi.com, their subdomains) uses the account's own US line.
+// The Tokyo shared egress is blocked by Cloudflare for this site.
+const usDomainPattern = String.raw`(^|\.)spacex`;
 // AliDNS and DNSPod by address, so they need no bootstrap lookup.
 const mainlandDNS = ['https://223.5.5.5/dns-query#DIRECT','https://1.12.12.12/dns-query#DIRECT'];
 
@@ -150,6 +153,8 @@ export function profile(text, origin, tokyo, snapshot, label) {
   // Keep explicit intranet routes ahead of process detection, including custom VPN CIDRs.
   const intranet=/^(IP-CIDR6?,|DOMAIN(-SUFFIX)?,([^,]+\.)?(lan|local|localhost),)/i;
   cfg.rules=[
+    // Keep these domains on the US line even if a generic reject or direct rule would match.
+    'DOMAIN-REGEX,'+usDomainPattern+','+autoUS,
     ...priority.filter(r=>/,REJECT(,no-resolve)?$/.test(r)),
     // Ahead of the AI rules: coding agents run notarytool and call these APIs too.
     ...notarization.map(r=>r+',DIRECT'),

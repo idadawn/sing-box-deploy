@@ -106,6 +106,14 @@ for (const host of ['www.apple.com','secure6.store.apple.com','buy.itunes.apple.
   'apps.apple.com','amp-api.apps.apple.com','account.apple.com','idmsa.apple.com','reportaproblem.apple.com','www.paypal.com',
   'checkout.stripe.com','m.stripe.network','payments.google.com','www.amazon.com','verify.authorize.net','centinelapi.cardinalcommerce.com'])
   assert.equal(route(host),'💳 美国支付',host);
+// Every domain label starting with spacex (spacex.com, spacexsi.com and any subdomain) stays on the account's US line.
+for (const host of ['spacex.com','www.spacex.com','api.spacex.com','shop.spacex.com','spacexsi.com','www.spacexsi.com','legal.spacexsi.com','cdn.api.spacexsi.com','spacexnews.example','a.spacexnews.example']) {
+  assert.equal(route(host),us,host);
+  assert.deepEqual([...new Set(leaves(route(host)))],['b','a'],host);
+}
+for (const host of ['notspacex.com','myspacexsi.com','xspacex.com','foo-spacex.com','space-x.com','space.com','example.com','foo.notspacexsi.com']) assert.notEqual(route(host),us,host);
+assert.equal(d.rules[0],'DOMAIN-REGEX,(^|\\.)spacex,'+us);
+assert.ok(d.rules.indexOf('DOMAIN-REGEX,(^|\\.)spacex,'+us)<d.rules.indexOf('RULE-SET,loyalsoldier-reject,'+'🍃 应用净化'));
 for (const host of ['iosapps.itunes.apple.com','aod-ssl.itunes.apple.com','hls-svod.itunes.apple.com','swcdn.apple.com','developer.apple.com'])
   assert.equal(route(host),'🍎 苹果服务',host);
 for (const host of ['appstoreconnect.apple.com','api.apple-cloudkit.com','notary-submissions-prod.s3-accelerate.amazonaws.com',
