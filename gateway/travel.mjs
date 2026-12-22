@@ -53,17 +53,19 @@ const usDomainPattern = String.raw`(^|\.)spacex`;
 // AliDNS and DNSPod by address, so they need no bootstrap lookup.
 const mainlandDNS = ['https://223.5.5.5/dns-query#DIRECT','https://1.12.12.12/dns-query#DIRECT'];
 
-// Specific services precede their parent lists (GitHub in Microsoft, YouTube in Google).
+// Specific services precede their parent lists (GitHub in Microsoft). Google precedes media so
+// Google-owned YouTube traffic reaches the US-only Google group before generic media rules.
 // Common suffixes also work during a cold start with no downloaded media rules yet.
+const googleDomains = ['google.com','googleapis.com','gstatic.com','googleusercontent.com',
+  'youtube.com','youtube-nocookie.com','youtu.be','ytimg.com','googlevideo.com','youtubei.googleapis.com'];
 const services = [
   [telegram, ['telegram'], ['telegram.org','telegram.me','t.me','telegram-cdn.org']],
   ['💻 GitHub', ['github'], ['github.com','githubusercontent.com','githubassets.com','ghcr.io']],
   [apple, ['apple'], ['apple.com','icloud.com','apple-dns.net']],
   ['Ⓜ️ 微软服务', ['microsoft'], ['microsoft.com','microsoftonline.com','live.com','office.com','bing.com']],
+  ['🌐 谷歌服务', ['google'], googleDomains],
   ['🌍 国外媒体', ['category-entertainment','category-media'],
-    ['youtube.com','youtube-nocookie.com','youtu.be','ytimg.com','googlevideo.com','youtubei.googleapis.com',
-      'netflix.com','nflxvideo.net','disneyplus.com','spotify.com','twitch.tv','tiktok.com','primevideo.com']],
-  ['🌐 谷歌服务', ['google'], ['google.com','googleapis.com','gstatic.com','googleusercontent.com']]
+    ['netflix.com','nflxvideo.net','disneyplus.com','spotify.com','twitch.tv','tiktok.com','primevideo.com']]
 ];
 
 function auto(name, proxies) {
@@ -86,9 +88,10 @@ function groups(la, jp) {
   const us = la.map(n=>n.name), tokyo = jp.map(n=>n.name);
   const options = [autoJP, autoUS, ...tokyo, ...us];
   const locked = [autoUS, ...us];
+  const lockedServices = new Set(['🌐 谷歌服务']);
   return [
     select(normal, options), select(personal, locked),
-    ...services.map(([name])=>select(name, options)),
+    ...services.map(([name])=>select(name, lockedServices.has(name)?locked:options)),
     select(payment, locked), select(ipInfo, locked), select(cleanup, ['REJECT',autoJP,autoUS]),
     select(other, [normal,autoJP,autoUS]), auto(autoUS, us), ordered(autoJP, tokyo)
   ];

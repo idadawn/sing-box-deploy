@@ -77,20 +77,22 @@ for (const domain of ['+.claude.ai','+.new-assistant.example','+.chatgptusercont
 assert.equal(d['rule-providers']['travel-ai'].interval,86400);
 const gs=Object.fromEntries(d['proxy-groups'].map(g=>[g.name,g]));
 const jp='♻️ 自动选择 · 东京', us='♻️ 自动选择 · 美国';
-// The US group carries AI and payments. Changes to the Tokyo group must leave it exactly as it is.
+// The US group carries AI, payments and all Google services. Changes to the Tokyo group must leave it exactly as it is.
 const probe='https://cp.cloudflare.com/generate_204';
 assert.deepEqual(gs[us],{name:us,type:'url-test',proxies:['b','a'],hidden:true,tolerance:30,url:probe,interval:300,timeout:5000,'empty-fallback':'REJECT'});
 assert.deepEqual(gs[jp],{name:jp,type:'fallback',proxies:['TOKYO-HY2','TOKYO-TJ'],hidden:true,url:probe,interval:30,timeout:3000,'empty-fallback':'REJECT'});
-for (const name of ['🚀 节点选择','🌍 国外媒体','📲 Telegram','💻 GitHub','🍎 苹果服务','Ⓜ️ 微软服务','🌐 谷歌服务']){
+for (const name of ['🚀 节点选择','🌍 国外媒体','📲 Telegram','💻 GitHub','🍎 苹果服务','Ⓜ️ 微软服务']){
   assert.equal(gs[name].type,'select');
   assert.deepEqual(gs[name].proxies.slice(0,2),[jp,us]);
 }
 assert.equal(gs['🐟 漏网之鱼'].proxies[0],'🚀 节点选择');
 const leaves=name=>gs[name]?gs[name].proxies.flatMap(leaves):[name];
-for (const name of ['🤖 AI 服务','🔎 IP 信息','💳 美国支付']){
-  assert.equal(gs[name].proxies[0],us);
-  assert.deepEqual(gs[name].proxies,[us,'b','a']);
-  assert.deepEqual([...new Set(leaves(name))],['b','a']);
+for (const name of ['🤖 AI 服务','🔎 IP 信息','💳 美国支付','🌐 谷歌服务']){
+  assert.equal(gs[name].type,'select',name);
+  assert.equal(gs[name].proxies[0],us,name);
+  assert.deepEqual(gs[name].proxies,[us,'b','a'],name);
+  assert.deepEqual([...new Set(leaves(name))],['b','a'],name);
+  assert.ok(!gs[name].proxies.includes(jp),name);
 }
 // First matching domain rule, as the client evaluates them.
 function route(host) {
@@ -102,6 +104,18 @@ function route(host) {
         type==='DOMAIN-REGEX'&&new RegExp(value).test(host)) return target;
   }
 }
+// All Google service domains stay in the US-only Google group, including YouTube before generic media.
+for (const host of ['google.com','www.google.com','mail.google.com','accounts.google.com','www.googleapis.com','daily-cloudcode-pa.googleapis.com',
+  'fonts.gstatic.com','www.googleusercontent.com','youtube.com','www.youtube.com','m.youtube.com','youtu.be','i.ytimg.com',
+  'rr1.googlevideo.com','youtubei.googleapis.com','youtube-nocookie.com']){
+  assert.equal(route(host),'🌐 谷歌服务',host);
+  assert.deepEqual([...new Set(leaves(route(host)))],['b','a'],host);
+}
+for (const host of ['netflix.com','www.netflix.com','open.spotify.com','www.tiktok.com','www.twitch.tv','www.primevideo.com'])
+  assert.equal(route(host),'🌍 国外媒体',host);
+assert.equal(route('www.microsoft.com'),'Ⓜ️ 微软服务');
+assert.equal(route('github.com'),'💻 GitHub');
+assert.equal(route('example.com'),undefined);
 for (const host of ['www.apple.com','secure6.store.apple.com','buy.itunes.apple.com','p25-buy.itunes.apple.com','auth.itunes.apple.com',
   'apps.apple.com','amp-api.apps.apple.com','account.apple.com','idmsa.apple.com','reportaproblem.apple.com','www.paypal.com',
   'checkout.stripe.com','m.stripe.network','payments.google.com','www.amazon.com','verify.authorize.net','centinelapi.cardinalcommerce.com'])
@@ -138,7 +152,8 @@ order('IP-CIDR,192.0.2.0/24,REJECT,no-resolve','DOMAIN-SUFFIX,deepseek.com,DIREC
   'RULE-SET,loyalsoldier-private,DIRECT','RULE-SET,loyalsoldier-lancidr,DIRECT','GEOIP,LAN,DIRECT',
   'RULE-SET,ai-process,🤖 AI 服务','RULE-SET,ai-process,REJECT','DOMAIN,captive.apple.com,DIRECT','DOMAIN-SUFFIX,probes.example,DIRECT','RULE-SET,travel-infra',
   'RULE-SET,loyalsoldier-reject','DOMAIN-SUFFIX,ms,','RULE-SET,travel-cn,','RULE-SET,travel-cn-ip,DIRECT,no-resolve','RULE-SET,meta-github','RULE-SET,meta-microsoft',
-  'DOMAIN-SUFFIX,youtube.com,🌍 国外媒体','RULE-SET,meta-google','RULE-SET,loyalsoldier-proxy','MATCH,');
+  'DOMAIN-SUFFIX,google.com,🌐 谷歌服务','DOMAIN-SUFFIX,youtube.com,🌐 谷歌服务','RULE-SET,meta-google','DOMAIN-SUFFIX,netflix.com,🌍 国外媒体','RULE-SET,meta-category-media',
+  'RULE-SET,loyalsoldier-proxy','MATCH,');
 assert.equal(d['rule-providers']['meta-telegram-ip'].behavior,'ipcidr');
 assert.equal(d['rule-providers']['travel-cn'].behavior,'domain');
 assert.equal(d['rule-providers']['travel-cn-ip'].behavior,'ipcidr');
