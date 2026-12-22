@@ -350,6 +350,12 @@ export async function publishRoute(request, env, username, body) {
   return next ? json({state:'pending',revision:next.revision},202) : fail('版本已变更或正在应用，请刷新状态',409);
 }
 
+// The exit the gateway last confirmed for each line. A pending or failed job keeps the previous one.
+export async function activeExits(db) {
+  const { results } = await db.prepare('SELECT line, active FROM egress_jobs WHERE active IS NOT NULL').all();
+  return new Map(results.map(row => [row.line, JSON.parse(row.active).ip]));
+}
+
 export async function gatewayJob(env, body) {
   const db=env.SUB_AUTH_DB, now=stamp();
   if (body?.action === 'claim') {

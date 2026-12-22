@@ -1,4 +1,5 @@
 import {accountAdmin, deletedAccounts, inventoryAdmin, agentRequest, sessionUser, tokenUser, secure, equal} from '../subscription-auth/auth.mjs';
+import {activeExits} from '../subscription-auth/egress-inventory.mjs';
 import {aiSnapshot, profile, readRules, refresh} from './travel.mjs';
 
 const fail = status => secure(Response.json({error:'线路不可用'}, {status}));
@@ -73,9 +74,11 @@ export function overlay(original) {
           if (!result.ok) return result;
           const data=await result.json();
           const entries=Array.isArray(data) ? data : data.entries;
+          // The base worker only knows the exit each line had when it was built.
+          const exits=await activeExits(env.SUB_AUTH_DB);
           const lines=entries.filter(personal).map(entry=>{
-            const label=lineLabel(env,entry.id);
-            return {...entry,routing:'smart',...(label ? {line_label:label} : {})};
+            const label=lineLabel(env,entry.id), host=exits.get(entry.id);
+            return {...entry,...(host ? {host} : {}),routing:'smart',...(label ? {line_label:label} : {})};
           });
           return secure(Response.json(Array.isArray(data) ? lines : {...data,entries:lines}));
         }
