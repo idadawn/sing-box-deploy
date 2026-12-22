@@ -68,6 +68,13 @@ function auto(name, proxies) {
     url:'https://cp.cloudflare.com/generate_204', interval:300, timeout:5000, 'empty-fallback':'REJECT'};
 }
 
+// Prefer the first node and use the next one only while it fails. Dead UDP paths are found by
+// the periodic check, not by failed connections, so check often. Ignores small latency differences.
+function ordered(name, proxies) {
+  return {name, type:'fallback', proxies, hidden:true,
+    url:'https://cp.cloudflare.com/generate_204', interval:30, timeout:3000, 'empty-fallback':'REJECT'};
+}
+
 function select(name, proxies) {
   return {name, type:'select', proxies, 'empty-fallback':'REJECT'};
 }
@@ -80,7 +87,7 @@ function groups(la, jp) {
     select(normal, options), select(personal, locked),
     ...services.map(([name])=>select(name, options)),
     select(payment, locked), select(ipInfo, locked), select(cleanup, ['REJECT',autoJP,autoUS]),
-    select(other, [normal,autoJP,autoUS]), auto(autoUS, us), auto(autoJP, tokyo)
+    select(other, [normal,autoJP,autoUS]), auto(autoUS, us), ordered(autoJP, tokyo)
   ];
 }
 
