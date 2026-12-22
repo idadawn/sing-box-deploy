@@ -118,6 +118,10 @@ export function profile(text, origin, tokyo, snapshot, label) {
     url:origin+'/rules/travel-ai.txt',path:'./ruleset/travel/ai.txt',proxy:autoJP};
   // Keep the last validated daily snapshot in the profile, even on a new device without a cache.
   providers['travel-base']={type:'inline',behavior:'domain',payload:[...new Set([...ai,...snapshot.domains])]};
+  // Mainland sites must not take the overseas exit; both lists come from the same
+  // daily MetaCubeX revision as the service lists, so they stay current.
+  providers['meta-cn']=metaRule('cn');
+  providers['meta-cn-ip']=metaRule('cn',true);
   const split=[];
   for (const [name,lists,domains] of services) {
     for (const domain of domains) split.push('DOMAIN-SUFFIX,'+domain+','+name);
@@ -145,6 +149,9 @@ export function profile(text, origin, tokyo, snapshot, label) {
     'RULE-SET,ai-process,'+personal, 'RULE-SET,ai-process,REJECT',
     ...direct.filter(r=>!intranet.test(r)),
     'RULE-SET,travel-infra,DIRECT','RULE-SET,loyalsoldier-reject,'+cleanup,
+    // Domestic domains and mainland IPs go out directly, so only foreign traffic
+    // uses the Tokyo or Los Angeles exit.
+    'RULE-SET,meta-cn,DIRECT','RULE-SET,meta-cn-ip,DIRECT,no-resolve',
     ...split, 'RULE-SET,loyalsoldier-proxy,'+normal, 'MATCH,'+other,'MATCH,REJECT'];
   const policy=cfg.dns['nameserver-policy'];
   for (const k of Object.keys(policy)) {

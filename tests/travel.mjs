@@ -105,9 +105,15 @@ const order=(...keys)=>{
 order('IP-CIDR,192.0.2.0/24,REJECT,no-resolve','RULE-SET,travel-base','RULE-SET,travel-ai','OR,','DOMAIN-SUFFIX,local,','IP-CIDR,10.0.0.0/8,DIRECT',
   'RULE-SET,loyalsoldier-private,DIRECT','RULE-SET,loyalsoldier-lancidr,DIRECT','GEOIP,LAN,DIRECT',
   'RULE-SET,ai-process,🤖 AI 服务','RULE-SET,ai-process,REJECT','DOMAIN,captive.apple.com,DIRECT','DOMAIN-SUFFIX,probes.example,DIRECT','RULE-SET,travel-infra',
-  'RULE-SET,loyalsoldier-reject','RULE-SET,meta-github','RULE-SET,meta-microsoft',
+  'RULE-SET,loyalsoldier-reject','RULE-SET,meta-cn,','RULE-SET,meta-cn-ip,','RULE-SET,meta-github','RULE-SET,meta-microsoft',
   'DOMAIN-SUFFIX,youtube.com,🌍 国外媒体','RULE-SET,meta-google','RULE-SET,loyalsoldier-proxy','MATCH,');
 assert.equal(d['rule-providers']['meta-telegram-ip'].behavior,'ipcidr');
+assert.equal(d['rule-providers']['meta-cn'].behavior,'domain');
+assert.equal(d['rule-providers']['meta-cn-ip'].behavior,'ipcidr');
+assert.ok(d['rule-providers']['meta-cn'].url.endsWith('/geosite/cn.mrs'));
+assert.ok(d['rule-providers']['meta-cn-ip'].url.endsWith('/geoip/cn.mrs'));
+assert.ok(d.rules.includes('RULE-SET,meta-cn,DIRECT'));
+assert.ok(d.rules.includes('RULE-SET,meta-cn-ip,DIRECT,no-resolve'));
 for(const [name,r] of Object.entries(d['rule-providers'])) {
   if(name.startsWith('meta-')){
     assert.ok(r.url.startsWith('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/'));
