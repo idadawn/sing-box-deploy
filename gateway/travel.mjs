@@ -1,5 +1,5 @@
 import { parse, stringify } from '../cloudflare-pages-sub/node_modules/yaml/browser/index.js';
-import { ai, categories, infra, ipChecks } from './domains.mjs';
+import { ai, aiProcesses, categories, infra, ipChecks } from './domains.mjs';
 
 // The gateway fetches all lists from a single immutable GitHub revision.
 // Validate the entire upload before replacing the last known good D1 row.
@@ -104,6 +104,7 @@ export function profile(text, origin, tokyo, snapshot, label) {
   if (tokyo.udp !== 0) jp.push({...common,name:'TOKYO-HY2',type:'hysteria2',port:tokyo.udp||443,password:tokyo.hy2,obfs:'salamander','obfs-password':tokyo.obfs,alpn:['h3']});
   jp.push({...common,name:'TOKYO-TJ',type:'trojan',port:tokyo.tcp||443,password:tokyo.trojan,alpn:['http/1.1']});
   cfg.proxies = [...nodes, ...jp];
+  cfg['find-process-mode']='always';
   if (Array.isArray(cfg.dns['fake-ip-filter']) && !cfg.dns['fake-ip-filter'].includes(tokyo.host)) cfg.dns['fake-ip-filter'].push(tokyo.host);
   cfg['proxy-groups']=groups(nodes, jp);
   const original=cfg['rule-providers'], providers={};
@@ -112,6 +113,7 @@ export function profile(text, origin, tokyo, snapshot, label) {
     providers[name]={...original[name],proxy:autoJP};
   }
   providers['travel-infra']={type:'inline',behavior:'classical',payload:infra.map(n=>'PROCESS-NAME,'+n)};
+  providers['ai-process']={type:'inline',behavior:'classical',payload:aiProcesses};
   providers['travel-ai']={type:'http',behavior:'domain',format:'text',interval:86400,
     url:origin+'/rules/travel-ai.txt',path:'./ruleset/travel/ai.txt',proxy:autoJP};
   // Keep the last validated daily snapshot in the profile, even on a new device without a cache.
@@ -129,13 +131,20 @@ export function profile(text, origin, tokyo, snapshot, label) {
   cfg['rule-providers']=providers;
   const priority=cfg.rules.filter(r=> !/^(MATCH|FINAL|GEOIP),/.test(r) && !r.includes('RULE-SET,') && /,(DIRECT|REJECT)(,no-resolve)?$/.test(r));
   const locked=['RULE-SET,travel-base','RULE-SET,travel-ai'];
+  const direct=priority.filter(r=>/,DIRECT(,no-resolve)?$/.test(r));
+  // Keep explicit intranet routes ahead of process detection, including custom VPN CIDRs.
+  const intranet=/^(IP-CIDR6?,|DOMAIN(-SUFFIX)?,([^,]+\.)?(lan|local|localhost),)/i;
   cfg.rules=[
-    ...priority.filter(r=>r.endsWith(',REJECT')),
+    ...priority.filter(r=>/,REJECT(,no-resolve)?$/.test(r)),
     ...locked.map(s=>s+','+personal), 'OR,('+locked.map(s=>'('+s+')').join(',')+'),REJECT',
     ...ipChecks.map(host=>'DOMAIN,'+host+','+ipInfo),
-    ...priority.filter(r=>!r.endsWith(',REJECT')),
+    ...direct.filter(r=>intranet.test(r)),
     'RULE-SET,loyalsoldier-private,DIRECT','RULE-SET,loyalsoldier-lancidr,DIRECT,no-resolve',
-    'RULE-SET,travel-infra,DIRECT','RULE-SET,loyalsoldier-reject,'+cleanup,'GEOIP,LAN,DIRECT,no-resolve',
+    'GEOIP,LAN,DIRECT,no-resolve',
+    // A matching app must never fall through to a media or default policy, even for unsupported UDP.
+    'RULE-SET,ai-process,'+personal, 'RULE-SET,ai-process,REJECT',
+    ...direct.filter(r=>!intranet.test(r)),
+    'RULE-SET,travel-infra,DIRECT','RULE-SET,loyalsoldier-reject,'+cleanup,
     ...split, 'RULE-SET,loyalsoldier-proxy,'+normal, 'MATCH,'+other,'MATCH,REJECT'];
   const policy=cfg.dns['nameserver-policy'];
   for (const k of Object.keys(policy)) {
