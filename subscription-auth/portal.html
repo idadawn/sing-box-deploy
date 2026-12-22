@@ -8,6 +8,8 @@
   <title>自由翱翔 · 个人办公空间</title>
   <meta name="description" content="自由翱翔，为个人办公提供专属线路管理与客户端快捷导入。">
   <link rel="stylesheet" href="/portal.css">
+  <link rel="stylesheet" href="/inventory.css">
+  <script src="/inventory.js" defer></script>
   <script src="/portal.js" defer></script>
 </head>
 <body>
@@ -33,7 +35,7 @@
       </form>
     </section>
     <section id="accountView" hidden>
-      <div class="heading"><div><p class="eyebrow" id="accountName"></p><h1 id="linesHeading">我的线路</h1></div><div class="account-actions"><a id="adminLink" class="admin-link" href="#admin" hidden>流量后台</a><button id="refreshUsage" class="quiet">刷新用量</button><button id="logout" class="quiet">退出登录</button></div></div>
+      <div class="heading"><div><p class="eyebrow" id="accountName"></p><h1 id="linesHeading">我的线路</h1></div><div class="account-actions"><a id="inventoryLink" class="admin-link" href="#inventory" hidden>出口 IP 台账</a><a id="adminLink" class="admin-link" href="#admin" hidden>流量后台</a><button id="refreshUsage" class="quiet">刷新用量</button><button id="logout" class="quiet">退出登录</button></div></div>
       <p id="quotaAlert" class="quota-alert" role="status" hidden></p>
       <div class="home-usage"><section id="personalUsage" class="panel"></section><section id="sharedUsage" class="panel"></section></div>
       <div id="entries" class="entries"></div>
@@ -54,6 +56,52 @@
       <section id="adminAccountDetail" class="panel account-total" hidden></section>
       <section id="accountOverview" class="panel account-overview"></section>
       <section id="adminSharedUsage" class="panel"></section>
+    </section>
+    <section id="inventoryView" hidden>
+      <div class="heading">
+        <div><p class="eyebrow">管理员</p><h1>出口 IP 台账</h1></div>
+        <div class="account-actions"><a class="admin-link" href="#">返回线路</a><button id="inventoryReload" class="quiet" type="button">重新读取</button></div>
+      </div>
+      <p id="inventoryStatus" class="inventory-status" role="status" aria-live="polite"></p>
+      <section class="panel route-center" id="routeCenter" hidden>
+        <div class="inventory-toolbar"><h2>应用到洛杉矶线路</h2><button type="button" id="routeRefresh">刷新状态</button></div>
+        <p class="hint">先保存下方台账，再选用一个出口。所有使用这条线路的人都会切换。东京和内网不受影响。</p>
+        <div class="route-fields">
+          <label>个人线路<select id="routeLine"></select></label>
+          <label>已保存的出口<select id="routeTarget"></select></label>
+          <label id="routeTLS" hidden>证书域名（可选）<input id="routeName" autocomplete="off" placeholder="证书签给域名时填写"></label>
+          <button type="button" class="primary" id="routePublish">检测并应用</button>
+        </div>
+        <div class="route-result" role="status" aria-live="polite" id="routeStatus"></div>
+        <p class="hint">网关每 30 秒读取任务。校验失败保留原配置。成功后服务会重载，已有连接可能短暂重连。HTTP 和 SOCKS5 上游链路本身不加密。</p>
+      </section>
+      <div class="inventory-grid">
+        <section class="panel">
+          <div class="inventory-toolbar">
+            <h2>账号与出口</h2>
+            <div class="inventory-actions"><button id="inventoryAdd" type="button">添加账号</button><button id="inventorySave" class="primary" type="button">保存台账</button></div>
+          </div>
+          <div id="inventoryRows" class="inventory-cards"></div>
+        </section>
+        <section class="panel inventory-migration">
+          <h2>迁移与备份</h2>
+          <button id="inventoryExport" type="button">导出可编辑 JSON（不含密码）</button>
+          <details>
+            <summary>含密码的加密备份</summary>
+            <label>备份口令<input id="inventoryBackupPassphrase" type="password" autocomplete="new-password" minlength="12" maxlength="128"></label>
+            <button id="inventoryBackup" type="button">导出加密备份</button>
+          </details>
+          <label>配置文件<input id="inventoryFile" type="file" accept=".json,application/json"></label>
+          <label>备份口令（加密文件填写）<input id="inventoryImportPassphrase" type="password" autocomplete="off" maxlength="128"></label>
+          <label>导入方式<select id="inventoryMode"><option value="merge">合并账号和 IP</option><option value="replace">用文件替换整份台账</option></select></label>
+          <button id="inventoryPreview" type="button">预览变更</button>
+          <div id="inventoryPlan" hidden>
+            <p id="inventoryPlanSummary"></p>
+            <ul id="inventoryDiff" class="inventory-diff"></ul>
+            <button id="inventoryApply" class="primary" type="button">应用这次迁移</button>
+          </div>
+        </section>
+      </div>
     </section>
     <footer>自由翱翔 · 专注个人办公</footer>
   </main>

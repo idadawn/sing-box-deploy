@@ -1,0 +1,18 @@
+[Unit]
+StartLimitIntervalSec=6h
+StartLimitBurst=4
+Description=Fetch the daily MetaCubeX snapshot through Pages
+After=network-online.target
+[Service]
+Type=oneshot
+TimeoutStartSec=120s
+Restart=on-failure
+RestartSec=30min
+UMask=0077
+ExecStart=/usr/bin/python3 /usr/local/libexec/line-egress.py --refresh
+StateDirectory=line-egress
+StateDirectoryMode=0700
+ProtectSystem=strict
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes

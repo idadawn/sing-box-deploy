@@ -1,0 +1,119 @@
+.inventory-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(265px, .8fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.inventory-toolbar, .inventory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.inventory-toolbar {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.inventory-toolbar h2 { margin: 0; }
+.inventory-cards { display: grid; gap: 12px; }
+
+.inventory-entry {
+  padding: 14px;
+  border: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 17%, transparent);
+  border-radius: 10px;
+}
+
+.inventory-entry-fields {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: 10px 12px;
+}
+
+.inventory-entry input, .inventory-entry textarea, .inventory-migration select {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.inventory-entry label, .inventory-migration label {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.inventory-entry textarea, .inventory-migration select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 7px;
+  padding: 8px;
+}
+
+.inventory-entry textarea {
+  font-family: ui-monospace, Menlo, monospace;
+  min-height: 56px;
+  resize: vertical;
+}
+
+.inventory-entry .inventory-actions { margin-top: 10px; }
+.inventory-span { grid-column: 1 / -1; }
+.inventory-migration { display: grid; gap: 12px; }
+.inventory-migration h2, .inventory-migration p { margin: 0; }
+.inventory-migration input[type="file"] { max-width: 100%; }
+.inventory-diff { max-height: 320px; overflow: auto; padding-inline-start: 24px; }
+.inventory-diff li { padding-block: 5px; overflow-wrap: anywhere; }
+.inventory-diff code { font-family: ui-monospace, Menlo, monospace; }
+.inventory-status { min-height: 1.4em; margin: 12px 0 0; }
+
+@media (max-width: 720px) {
+  .inventory-grid, .inventory-entry-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+.inventory-endpoints { display: grid; gap: 8px; margin-top: 12px; }
+.inventory-endpoint {
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 8px;
+}
+.inventory-endpoint-toolbar { display: flex; align-items: end; gap: 8px; }
+.inventory-endpoint-toolbar label { flex: 1; min-width: 0; }
+.inventory-endpoint-toolbar input[name="ip"] { font-family: ui-monospace, Menlo, monospace; }
+.inventory-endpoint summary { margin-top: 8px; }
+.inventory-protocol-list { display: grid; gap: 6px; margin-top: 8px; }
+.inventory-protocol {
+  min-width: 0;
+  padding: 4px 8px 8px;
+  border: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 6px;
+}
+.inventory-protocol legend label, .inventory-protocol .inventory-clear-password {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.inventory-protocol input[type="checkbox"] { width: auto; }
+.inventory-protocol-fields {
+  display: grid;
+  grid-template-columns: minmax(75px, .65fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.inventory-protocol-fields[hidden] { display: none; }
+.inventory-clear-password[hidden] { display: none; }
+.inventory-migration details { margin: 0; }
+.inventory-migration details[open] > * + * { margin-top: 8px; }
+@media (max-width: 720px) {
+  .inventory-protocol-fields { grid-template-columns: minmax(0, 1fr); }
+}
+.route-center { margin-bottom: 18px; }
+.route-center .hint { margin: 8px 0; }
+.route-fields { display:grid; grid-template-columns: minmax(140px, .6fr) minmax(210px, 1.7fr) auto auto; gap: 14px; align-items: end; margin: 18px 0; }
+.route-fields > * { min-width:0; }
+.route-fields select, .route-fields input { display:block; width:100%; background:var(--bg); border:1px solid var(--line); border-radius:9px; font:inherit; padding:11px; color:var(--text); }
+.route-result { font-size:14px; padding:10px 14px; border-left:3px solid var(--accent); background:var(--bg); overflow-wrap:anywhere; }
+.route-result[data-state="applied"] { border-color:#64dcb4; }
+.route-result[data-state="failed"] { border-color:#f78e84; }
+@media(max-width:850px) { .route-fields { grid-template-columns:1fr; } }

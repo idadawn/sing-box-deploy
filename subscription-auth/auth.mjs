@@ -1,3 +1,4 @@
+import { egressInventory, gatewayJob, publishRoute } from './egress-inventory.mjs';
 import { accountUsage, ispUsage, ingestUsage, withUsageHeaders, accountMode, billingOverview } from './usage.mjs';
 
 const encoder = new TextEncoder();
@@ -166,15 +167,51 @@ function secure(response) {
   return new Response(response.body, { status: response.status, headers });
 }
 
+function isAdministrator(env, username) {
+  const admins = (env.SUB_ADMIN_USERS || '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
+  return admins.every(name => USERNAME.test(name)) && admins.includes(username);
+}
+
+export async function inventoryAdmin(request, env) {
+  try {
+    if (!env.SUB_AUTH_DB || typeof env.SUB_AUTH_KEY !== 'string' || env.SUB_AUTH_KEY.length < 43) {
+      return secure(error('登录服务暂不可用', 503));
+    }
+    const url = new URL(request.url);
+    const user = request.headers.has('Authorization') || url.searchParams.has('token') ? null : await sessionUser(request, env.SUB_AUTH_DB);
+    if (!user) return secure(error('请先登录', 401));
+    if (!isAdministrator(env, user.username)) return secure(error('仅管理员可维护出口 IP 台账', 403));
+    if (url.pathname === '/api/admin/egress-routes') {
+      return secure(await publishRoute(request, env, user.username, request.method === 'POST' ? await readBody(request) : null));
+    }
+    return secure(await egressInventory(request, env.SUB_AUTH_DB, user.username, env.SUB_AUTH_KEY));
+  } catch {
+    return secure(error('台账服务暂不可用，请稍后重试', 503));
+  }
+}
+
+export async function agentRequest(request, env) {
+  const secret = env.SUB_EGRESS_KEY;
+  const auth = request.headers.get('Authorization') || '';
+  if (request.method !== 'POST' || request.headers.has('Cookie') || new URL(request.url).search ||
+      !secret || secret.length < 43 || !equal(auth, 'Bearer ' + secret)) return secure(error('Unauthorized', 401));
+  try { return secure(await gatewayJob(env, await readBody(request))); }
+  catch { return secure(error('Gateway unavailable', 503)); }
+}
+
+export { secure, tokenUser, sessionUser, equal };
+
 export function createHandler({ catalog, globalSource, handlers, accountCredentials = {} }) {
   const routes = new Set(['/v2', '/c', '/s', '/global-extension.js', '/tx', '/tx-v2']);
   async function handle(context) {
     const { request, env } = context;
     const url = new URL(request.url), path = url.pathname;
+    if (path === '/api/agent/egress') return agentRequest(request, env);
+    if (path === '/api/admin/egress-inventory' || path === '/api/admin/egress-routes') return inventoryAdmin(request, env);
     if (path === '/api/usage/report') return ingestUsage(context, catalog);
     // Explicit public allowlist; never pass arbitrary generated files to ASSETS.
     if (request.method === 'GET' || request.method === 'HEAD') {
-      if (['/', '/index.html', '/portal.js', '/portal.css'].includes(path)) return context.next();
+      if (['/', '/index.html', '/portal.js', '/portal.css', '/inventory.js', '/inventory.css'].includes(path)) return context.next();
       if (/^\/rules\/[a-z0-9-]+\.(txt|list|json)$/.test(path) || path === '/sr') return context.next();
     }
     if (!routes.has(path) && !['/api/me', '/api/admin/usage', '/subscriptions.json', '/api/login', '/api/activate', '/api/logout', '/api/password', '/api/rotate-token'].includes(path)) return error('Not found', 404);
@@ -192,8 +229,7 @@ export function createHandler({ catalog, globalSource, handlers, accountCredenti
     const assigned = scopes(user);
     // Only trusted deployment configuration grants all-line access. Login,
     // enabled-account and token validation above still apply to administrators.
-    const admins = (env.SUB_ADMIN_USERS || '').split(',').map(name => name.trim().toLowerCase()).filter(Boolean);
-    const isAdmin = admins.every(name => USERNAME.test(name)) && admins.includes(user.username);
+    const isAdmin = isAdministrator(env, user.username);
     if (path === '/api/admin/usage') {
       if (!isAdmin) return error('仅管理员可查询账号流量', 403);
       if (!accountMode(env)) return error('尚未启用账号总流量统计', 409);

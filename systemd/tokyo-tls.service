@@ -1,0 +1,11 @@
+[Unit]
+Description=Relay encrypted TCP to the Tokyo gateway
+After=sing-box-tokyo.service
+Requires=sing-box-tokyo.service
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=120s 127.0.0.1:443
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes

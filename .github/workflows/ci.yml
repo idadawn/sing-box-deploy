@@ -19,8 +19,14 @@ jobs:
           node-version: '22'
       - name: Run regression tests
         run: bash tests/run.sh
+      - name: Verify encrypted proxy inventory migration
+        run: node tests/egress-inventory.mjs
       - name: Install pinned Cloudflare runtime
         run: npm ci --prefix cloudflare-pages-sub
+      - name: Check travel rules and locked-down gateway updates
+        run: |
+          node tests/travel.mjs
+          python3 tests/line-egress.py
       - name: Verify authentication in Pages and D1 runtime
         run: node tests/auth-runtime.mjs
       - name: Verify per-account credentials and provider billing in Pages runtime

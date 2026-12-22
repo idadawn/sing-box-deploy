@@ -1,0 +1,15 @@
+[Unit]
+Description=Apply approved subscription line changes
+After=network-online.target sing-box-gw.service
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/python3 /usr/local/libexec/line-egress.py
+TimeoutStartSec=145s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/sing-box-gw
+StateDirectory=line-egress
+StateDirectoryMode=0700
+ProtectHome=yes
+PrivateTmp=yes

@@ -72,3 +72,5 @@ cloudflare-pages-sub/.subscriptions-retired
 # Private migration journals and runtime snapshots
 .migration-private/
 gw-migration-*/
+cloudflare-pages-sub/inventory.js
+cloudflare-pages-sub/inventory.css
