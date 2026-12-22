@@ -16,6 +16,7 @@ const db = {
     const query = {
       bind(...values) { args = values; return query; },
       async first() { return stmt.get(...args) || null; },
+      async all() { return { results: stmt.all(...args) }; },
       async run() { return { meta: { changes: Number(stmt.run(...args).changes) } }; },
     }; return query;
   },
@@ -138,6 +139,74 @@ assert.deepEqual(race.map(r => r.status).sort(), [200, 401], 'An invitation can 
 const expired = await addUser('expired', ['demo']);
 await db.prepare('UPDATE users SET invite_expires = 1 WHERE username = ?').bind('expired').run();
 assert.equal((await request('/api/activate', { body: { invite: expired, password } })).status, 401);
+// Account management: administrators' browser sessions only.
+const accounts = '/api/admin/accounts', adminEnv = { SUB_AUTH_DB: db, SUB_AUTH_KEY: secret, SUB_ADMIN_USERS: 'root-admin' };
+await addUser('root-admin', []); await addUser('member', ['demo', 'tx']);
+const adminCookie = await login('root-admin');
+let memberCookie = await login('member');
+const admin = (options = {}) => request(accounts, { cookie: adminCookie, env: adminEnv, ...options });
+const row = username => sqlite.prepare('SELECT * FROM users WHERE username = ?').get(username);
+const memberLink = (await (await request('/api/me', { cookie: memberCookie })).json()).entries[0].clash;
+const adminLink = (await (await request('/api/me', { cookie: adminCookie, env: adminEnv })).json()).entries[0].clash;
+const adminToken = new URL(adminLink, 'https://sub.example').searchParams.get('token');
+const resetMember = { action: 'reset', username: 'member' }, deleteMember = { action: 'delete', username: 'member', confirm: 'member' };
+for (const body of [undefined, resetMember, deleteMember]) {
+  assert.equal((await request(accounts, { env: adminEnv, body })).status, 401);
+  assert.equal((await admin({ cookie: memberCookie, body })).status, 403);
+  assert.equal((await admin({ env: { ...adminEnv, SUB_ADMIN_USERS: '' }, body })).status, 403);
+  assert.equal((await request(accounts + '?token=' + adminToken, { env: adminEnv, body })).status, 401, 'A subscription link cannot manage accounts');
+  assert.equal((await admin({ headers: { Authorization: 'Bearer ' + adminToken }, body })).status, 401);
+}
+for (const body of [resetMember, deleteMember]) assert.equal((await admin({ body, crossOrigin: true })).status, 403);
+for (const body of [{}, { action: 'promote', username: 'member' }, { action: 'reset', username: '../x' }, { action: 'reset', username: ['member'] },
+  { action: 'delete', username: 'member' }, { ...deleteMember, confirm: 'bob' }]) assert.equal((await admin({ body })).status, 400);
+assert.equal((await admin({ method: 'DELETE' })).status, 405);
+for (const action of ['reset', 'delete']) {
+  assert.equal((await admin({ body: { action, username: 'root-admin', confirm: 'root-admin' } })).status, 409, 'Administrators cannot lock themselves out');
+  assert.equal((await admin({ body: { action, username: 'missing', confirm: 'missing' } })).status, 404);
+}
+assert.equal((await request('/api/me', { cookie: memberCookie })).status, 200, 'Rejected requests change nothing');
+const listed = async () => {
+  const response = await admin(), text = await response.text();
+  assert.equal(response.status, 200); assert.match(response.headers.get('Cache-Control'), /no-store/);
+  assert.doesNotMatch(text, /hash|salt|token/);
+  return Object.fromEntries(JSON.parse(text).accounts.map(a => [a.username, a]));
+};
+assert.deepEqual((await listed()).member, { username: 'member', lines: ['demo'], created_at: 1, is_admin: false, status: 'invited' });
+await db.prepare('UPDATE users SET invite_hash = NULL, invite_expires = NULL WHERE username = ?').bind('member').run();
+let list = await listed();
+assert.equal(list.member.status, 'active'); assert.equal(list.bob.status, 'disabled');
+assert.equal(list.expired.status, 'expired'); assert.equal(list['root-admin'].is_admin, true);
+// Reset: the old password and sessions end at once; subscription links survive.
+const first = await (await admin({ body: resetMember })).json();
+const second = await (await admin({ body: resetMember })).json();
+assert.match(second.invite, /^[\w-]{43}$/); assert.ok(second.expires > Date.now() / 1000 + 86000);
+assert.notEqual(row('member').invite_hash, second.invite, 'Only a digest of the link is stored');
+assert.equal((await request('/api/me', { cookie: memberCookie })).status, 401);
+assert.equal((await request('/api/login', { body: { username: 'member', password } })).status, 401);
+assert.equal((await request(memberLink)).status, 200, 'A password reset keeps client links');
+assert.equal((await listed()).member.status, 'invited');
+assert.equal((await request('/api/activate', { body: { invite: first.invite, password } })).status, 401, 'A newer link replaces the previous one');
+assert.equal((await request('/api/activate', { body: { invite: second.invite, password: 'member-second-passphrase' } })).status, 200);
+assert.equal((await request('/api/activate', { body: { invite: second.invite, password } })).status, 401);
+memberCookie = await login('member', 'member-second-passphrase');
+assert.equal((await request(memberLink)).status, 200);
+assert.equal((await admin({ body: { action: 'reset', username: 'bob' } })).status, 404, 'Resetting must not re-enable a disabled account');
+// Delete: access ends, but the row stays so that usage reports naming it are still accepted.
+const pending = await (await admin({ body: resetMember })).json();
+memberCookie = null;
+assert.equal((await admin({ body: deleteMember })).status, 200);
+assert.equal((await request(memberLink)).status, 401);
+assert.equal((await request('/api/login', { body: { username: 'member', password: 'member-second-passphrase' } })).status, 401);
+assert.equal((await request('/api/activate', { body: { invite: pending.invite, password } })).status, 401);
+assert.equal(row('member').enabled, 0); assert.equal(row('member').password_hash, null);
+assert.equal(sqlite.prepare('SELECT count(*) AS n FROM sessions WHERE username = ?').get('member').n, 0);
+list = await listed();
+assert.equal(list.member, undefined); assert.ok(list.limited && list.bob, 'Other accounts are untouched');
+for (const body of [deleteMember, resetMember]) assert.equal((await admin({ body })).status, 404);
+assert.equal((await admin({ body: { action: 'delete', username: 'bob', confirm: 'bob' } })).status, 200, 'Disabled accounts can be deleted');
+for (let i = 0; i < 60; i++) await admin({ body: { action: 'reset', username: 'missing' } });
+assert.equal((await admin({ body: { action: 'reset', username: 'limited' } })).status, 429);
 for (let i = 0; i < 30; i++) await request('/api/login', { ip: '198.51.100.1', body: {} });
 assert.equal((await request('/api/login', { ip: '198.51.100.1', body: { username: 'alice', password } })).status, 429);
 // Session expiry must be checked by the server, not trusted from the cookie.
@@ -160,4 +229,4 @@ try {
   assert.deepEqual(JSON.parse(readFileSync(resolve(dir, '_routes.json'), 'utf8')), { version: 1, include: ['/*'], exclude: [] });
   assert.throws(() => buildAuth(dir, {}), /cannot be rebuilt/);
 } finally { rmSync(dir, { recursive: true, force: true }); sqlite.close(); }
-console.log('Account isolation, authentication, token revocation, expiry, CSRF, rate limits and private asset packaging passed');
+console.log('Account isolation, authentication, token revocation, expiry, CSRF, rate limits, password resets, account deletion and private asset packaging passed');
