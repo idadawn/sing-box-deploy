@@ -1,5 +1,5 @@
 import { parse, stringify } from '../cloudflare-pages-sub/node_modules/yaml/browser/index.js';
-import { ai, aiProcesses, categories, infra, ipChecks } from './domains.mjs';
+import { ai, aiProcesses, categories, infra, ipChecks, mainlandAI } from './domains.mjs';
 
 // The gateway fetches all lists from a single immutable GitHub revision.
 // Validate the entire upload before replacing the last known good D1 row.
@@ -47,6 +47,8 @@ const personal = '🤖 AI 服务', normal = '🚀 节点选择', ipInfo = '🔎 
 const autoUS = '♻️ 自动选择 · 美国', autoJP = '♻️ 自动选择 · 东京';
 const cleanup = '🍃 应用净化', other = '🐟 漏网之鱼';
 const telegram = '📲 Telegram';
+// AliDNS and DNSPod by address, so they need no bootstrap lookup.
+const mainlandDNS = ['https://223.5.5.5/dns-query#DIRECT','https://1.12.12.12/dns-query#DIRECT'];
 
 // Specific services precede their parent lists (GitHub in Microsoft, YouTube in Google).
 // Common suffixes also work during a cold start with no downloaded media rules yet.
@@ -118,6 +120,10 @@ export function profile(text, origin, tokyo, snapshot, label) {
     url:origin+'/rules/travel-ai.txt',path:'./ruleset/travel/ai.txt',proxy:autoJP};
   // Keep the last validated daily snapshot in the profile, even on a new device without a cache.
   providers['travel-base']={type:'inline',behavior:'domain',payload:[...new Set([...ai,...snapshot.domains])]};
+  // Mainland sites must not take an overseas exit. Clash Verge sorts DNS policy keys, so
+  // the name must stay after travel-ai and travel-base: some AI domains are in both lists.
+  providers['travel-cn']=metaRule('cn');
+  providers['travel-cn-ip']=metaRule('cn',true);
   const split=[];
   for (const [name,lists,domains] of services) {
     for (const domain of domains) split.push('DOMAIN-SUFFIX,'+domain+','+name);
@@ -136,6 +142,7 @@ export function profile(text, origin, tokyo, snapshot, label) {
   const intranet=/^(IP-CIDR6?,|DOMAIN(-SUFFIX)?,([^,]+\.)?(lan|local|localhost),)/i;
   cfg.rules=[
     ...priority.filter(r=>/,REJECT(,no-resolve)?$/.test(r)),
+    ...mainlandAI.map(d=>'DOMAIN-SUFFIX,'+d+',DIRECT'),
     ...locked.map(s=>s+','+personal), 'OR,('+locked.map(s=>'('+s+')').join(',')+'),REJECT',
     ...ipChecks.map(host=>'DOMAIN,'+host+','+ipInfo),
     ...direct.filter(r=>intranet.test(r)),
@@ -145,7 +152,13 @@ export function profile(text, origin, tokyo, snapshot, label) {
     'RULE-SET,ai-process,'+personal, 'RULE-SET,ai-process,REJECT',
     ...direct.filter(r=>!intranet.test(r)),
     'RULE-SET,travel-infra,DIRECT','RULE-SET,loyalsoldier-reject,'+cleanup,
-    ...split, 'RULE-SET,loyalsoldier-proxy,'+normal, 'MATCH,'+other,'MATCH,REJECT'];
+    // Before the services: their lists also contain mainland domains (Apple, Microsoft, Google).
+    // Upstream lists the whole .ms suffix as mainland; it is mostly Microsoft short links.
+    'DOMAIN-SUFFIX,ms,Ⓜ️ 微软服务',
+    'RULE-SET,travel-cn,DIRECT','RULE-SET,travel-cn-ip,DIRECT,no-resolve',
+    ...split, 'RULE-SET,loyalsoldier-proxy,'+normal,
+    // Resolve only what no list knows, so unlisted mainland sites are still found by address.
+    'RULE-SET,travel-cn-ip,DIRECT', 'MATCH,'+other,'MATCH,REJECT'];
   const policy=cfg.dns['nameserver-policy'];
   for (const k of Object.keys(policy)) {
     if (k.startsWith('geosite:cn') || k.startsWith('+.paypal')) delete policy[k];
@@ -153,8 +166,14 @@ export function profile(text, origin, tokyo, snapshot, label) {
   const resolve = key=> ['https://1.1.1.1/dns-query#'+key,'https://8.8.8.8/dns-query#'+key];
   policy['rule-set:loyalsoldier-private']=['system'];
   policy['geosite:private']=['system'];
+  // Policies match in order; these come before the AI rule sets.
+  for (const d of mainlandAI) policy['+.'+d]=[...mainlandDNS];
   for (const key of ['travel-base','travel-ai']) policy['rule-set:'+key]=resolve(personal);
   for (const host of ipChecks) policy[host]=resolve(ipInfo);
+  // Direct traffic needs mainland answers; the Tokyo resolver returns overseas CDN addresses.
+  policy['rule-set:travel-cn']=[...mainlandDNS];
+  cfg.dns['direct-nameserver']=[...mainlandDNS];
+  cfg.dns['direct-nameserver-follow-policy']=true;
   cfg.dns['proxy-server-nameserver']=['system'];
   cfg.dns.nameserver=resolve(normal);
   cfg.dns.fallback=[];

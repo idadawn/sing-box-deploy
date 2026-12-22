@@ -102,14 +102,33 @@ const order=(...keys)=>{
   const indexes=keys.map(key=>d.rules.findIndex(r=>r.startsWith(key)));
   assert.ok(indexes.every((v,i)=>v>=0&&(!i||v>indexes[i-1])),String(indexes));
 };
-order('IP-CIDR,192.0.2.0/24,REJECT,no-resolve','RULE-SET,travel-base','RULE-SET,travel-ai','OR,','DOMAIN-SUFFIX,local,','IP-CIDR,10.0.0.0/8,DIRECT',
+order('IP-CIDR,192.0.2.0/24,REJECT,no-resolve','DOMAIN-SUFFIX,deepseek.com,DIRECT','DOMAIN-SUFFIX,dashscope.aliyuncs.com,DIRECT','RULE-SET,travel-base','RULE-SET,travel-ai','OR,','DOMAIN-SUFFIX,local,','IP-CIDR,10.0.0.0/8,DIRECT',
   'RULE-SET,loyalsoldier-private,DIRECT','RULE-SET,loyalsoldier-lancidr,DIRECT','GEOIP,LAN,DIRECT',
   'RULE-SET,ai-process,🤖 AI 服务','RULE-SET,ai-process,REJECT','DOMAIN,captive.apple.com,DIRECT','DOMAIN-SUFFIX,probes.example,DIRECT','RULE-SET,travel-infra',
-  'RULE-SET,loyalsoldier-reject','RULE-SET,meta-github','RULE-SET,meta-microsoft',
+  'RULE-SET,loyalsoldier-reject','DOMAIN-SUFFIX,ms,','RULE-SET,travel-cn,','RULE-SET,travel-cn-ip,DIRECT,no-resolve','RULE-SET,meta-github','RULE-SET,meta-microsoft',
   'DOMAIN-SUFFIX,youtube.com,🌍 国外媒体','RULE-SET,meta-google','RULE-SET,loyalsoldier-proxy','MATCH,');
 assert.equal(d['rule-providers']['meta-telegram-ip'].behavior,'ipcidr');
+assert.equal(d['rule-providers']['travel-cn'].behavior,'domain');
+assert.equal(d['rule-providers']['travel-cn-ip'].behavior,'ipcidr');
+assert.ok(d['rule-providers']['travel-cn'].url.endsWith('/geosite/cn.mrs'));
+assert.ok(d['rule-providers']['travel-cn-ip'].url.endsWith('/geoip/cn.mrs'));
+assert.ok(d.rules.includes('RULE-SET,travel-cn,DIRECT'));
+// Unlisted domains are resolved and checked against mainland addresses last.
+assert.deepEqual(d.rules.slice(-4),['RULE-SET,loyalsoldier-proxy,🚀 节点选择','RULE-SET,travel-cn-ip,DIRECT',
+  'MATCH,🐟 漏网之鱼','MATCH,REJECT']);
+// Mainland DNS serves direct traffic only. AI policies must win even if a client sorts the keys.
+const mainland=['https://223.5.5.5/dns-query#DIRECT','https://1.12.12.12/dns-query#DIRECT'];
+assert.deepEqual(d.dns['direct-nameserver'],mainland);
+assert.equal(d.dns['direct-nameserver-follow-policy'],true);
+assert.deepEqual(d.dns['nameserver-policy']['rule-set:travel-cn'],mainland);
+assert.ok(d.dns.nameserver.every(s=>s.endsWith('#🚀 节点选择')));
+for(const keys of [Object.keys(d.dns['nameserver-policy']),Object.keys(d.dns['nameserver-policy']).sort()])
+  for(const ai of ['rule-set:travel-ai','rule-set:travel-base'])
+    assert.ok(keys.indexOf(ai)>=0&&keys.indexOf(ai)<keys.indexOf('rule-set:travel-cn')&&
+      ['+.deepseek.com','+.dashscope.aliyuncs.com'].every(k=>keys.includes(k)&&keys.indexOf(k)<keys.indexOf(ai)));
+assert.deepEqual(d.dns['nameserver-policy']['+.deepseek.com'],mainland);
 for(const [name,r] of Object.entries(d['rule-providers'])) {
-  if(name.startsWith('meta-')){
+  if(name.startsWith('meta-')||name.startsWith('travel-cn')){
     assert.ok(r.url.startsWith('https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/'));
     assert.equal(r.format,'mrs');
     assert.equal(r.interval,86400);
