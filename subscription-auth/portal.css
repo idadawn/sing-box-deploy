@@ -46,3 +46,9 @@
 .billing-cycle { font-size: 12px; text-align: center; margin: 18px 0; }
 .usage-help { padding-top: 16px; margin-bottom: 24px; font-size: 14px; }
 #message:empty { display: none; }
+.link-row .mode-install { flex: 0 0 auto; font-size: 13px; padding-inline: 12px; }
+.link-row:has(.mode-install) input { flex: 1 1 0; padding-inline: 8px; }
+@media(max-width:400px) {
+  .link-row:has(.mode-install) { display:grid; grid-template-columns: 1fr 1fr; }
+  .link-row:has(.mode-install) input { grid-column: 1/-1; grid-row: 1; }
+}

@@ -2,6 +2,8 @@
 
 在 Debian 或 Ubuntu 上部署和管理 sing-box。每条有效线路提供 Trojan（TCP）和 Hysteria2（UDP）两种接入方式，普通流量经该线路指定的 SOCKS5 出口转发。可以只运行代理，也可以为 Clash/Mihomo、v2rayN/v2rayNG 和 Shadowrocket 生成订阅。
 
+已有私有订阅门户可启用[旅行分流和按线路更新出口](gateway/README.md)。支持 SOCKS5、HTTP 和 HTTPS 上游。
+
 ## 通过 AI 助手使用
 
 在 Codex 中打开本仓库即可使用 `$sing-box-deploy`。在其他项目里，把下面这句发给 Codex 即可安装。

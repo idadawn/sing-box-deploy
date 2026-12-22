@@ -61,3 +61,30 @@ CREATE TABLE IF NOT EXISTS account_generations (
   source TEXT NOT NULL, service_id TEXT NOT NULL, reset_at INTEGER NOT NULL,
   generation TEXT NOT NULL, PRIMARY KEY(source, service_id, reset_at)
 );
+
+-- Administrator-maintained inventory. This table is independent of node routing.
+CREATE TABLE IF NOT EXISTS egress_inventory (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  revision INTEGER NOT NULL CHECK(revision > 0),
+  entries TEXT NOT NULL CHECK(json_valid(entries)),
+  updated_at INTEGER NOT NULL,
+  updated_by TEXT NOT NULL
+);
+
+-- Stored separately from drafts. Only an explicit publish creates a job.
+CREATE TABLE IF NOT EXISTS egress_jobs (
+  line TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL,
+  snapshot TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('pending','applying','applied','failed')),
+  saved_by TEXT NOT NULL,
+  updated INTEGER NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  active TEXT
+);
+CREATE TABLE IF NOT EXISTS travel_meta (
+  id INTEGER PRIMARY KEY CHECK (id=1),
+  commit_id TEXT NOT NULL,
+  updated INTEGER NOT NULL,
+  payload TEXT NOT NULL
+);

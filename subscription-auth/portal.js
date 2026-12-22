@@ -11,8 +11,8 @@ let currentUser = null, sessionRevision = 0;
 if (invite) history.replaceState(null, '', location.pathname); // Never send invitation in Referer/query logs.
 function message(text = '', failed = false) { $('message').textContent = text; $('message').className = failed ? 'error' : ''; }
 function view(name) {
-  for (const id of ['loginView', 'activateView', 'accountView', 'adminView']) $(id).hidden = id !== name;
-  $('pageBadge').textContent = name === 'adminView' ? '管理后台' : '个人空间';
+  for (const id of ['loginView', 'activateView', 'accountView', 'adminView', 'inventoryView']) $(id).hidden = id !== name;
+  $('pageBadge').textContent = ['adminView', 'inventoryView'].includes(name) ? '管理后台' : '个人空间';
 }
 async function api(path, data) {
   const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', ...(data ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {}) });
@@ -120,7 +120,8 @@ function clearAdmin() {
 function clearSession() {
   sessionRevision++; currentUser = null; clearAdmin();
   for (const id of ['entries', 'personalUsage', 'sharedUsage']) $(id).replaceChildren();
-  $('adminLink').hidden = true;
+  $('adminLink').hidden = $('inventoryLink').hidden = true;
+  window.egressInventory.clear();
   history.replaceState(null, '', location.pathname + location.search); view('loginView');
 }
 function accountOverview(overview) {
@@ -163,7 +164,9 @@ async function loadAdmin() {
   } catch (error) {
     if (error.status === 401) clearSession();
     else if (error.status === 403) {
-      clearAdmin(); if (currentUser) currentUser.is_admin = false; $('adminLink').hidden = true;
+      clearAdmin(); window.egressInventory.clear();
+      if (currentUser) currentUser.is_admin = false;
+      $('adminLink').hidden = $('inventoryLink').hidden = true;
       history.replaceState(null, '', location.pathname + location.search); view('accountView');
     }
     throw error;
@@ -173,11 +176,14 @@ async function load() {
   const revision = sessionRevision;
   const data = await api('/api/me');
   if (revision !== sessionRevision) return;
-  if (!data.is_admin || currentUser?.username !== data.username) clearAdmin();
+  if (!data.is_admin || currentUser?.username !== data.username) { clearAdmin(); window.egressInventory.clear(); }
   currentUser = { username: data.username, is_admin: data.is_admin };
   $('accountName').textContent = data.username.toUpperCase();
   $('linesHeading').textContent = data.is_admin ? '全部线路' : '我的线路';
   $('adminLink').hidden = !data.is_admin || !data.usage?.account_mode;
+  $('inventoryLink').hidden = !data.is_admin;
+  if (location.hash === '#inventory' && data.is_admin) { view('inventoryView'); await window.egressInventory.load(); return; }
+  if (location.hash === '#inventory') { history.replaceState(null, '', location.pathname + location.search); message('没有出口 IP 台账访问权限', true); }
   $('personalUsage').replaceChildren(compactUsage(data.usage?.personal, false));
   $('sharedUsage').replaceChildren(compactUsage(data.usage?.shared, true));
   $('entries').replaceChildren(...data.entries.map(entry => {
@@ -188,11 +194,33 @@ async function load() {
     expiry.textContent = direct ? '视频 · 下载' : '个人 ISP';
     address.className = 'address'; address.textContent = entry.host || '';
     head.append(title, expiry); card.append(head);
-    if (data.usage?.account_mode) { const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = '使用此节点的流量统一计入你的个人总量。'; card.append(hint); }
+    if (data.usage?.account_mode) { const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = entry.travel ? '洛杉矶流量计入个人用量，东京流量暂未计入。' : '使用此节点的流量统一计入你的个人总量。'; card.append(hint); }
     card.append(importActions(entry));
     const links = document.createElement('details'), summary = document.createElement('summary');
     summary.textContent = '链接与模块'; links.className = 'subscription-details';
     links.append(summary, address, linkRow('Clash', entry.clash), linkRow('v2rayN / v2rayNG / Shadowrocket', entry.v2));
+    if (entry.travel) {
+      const travelLinks = document.createElement('details');
+      const info = document.createElement('summary');
+      info.textContent = '旅行与美国模式';
+      travelLinks.className = 'subscription-details';
+      travelLinks.append(info);
+      for (const [mode, label] of [['travel','旅行 · AI 走洛杉矶，其他走东京'],['us','美国 · 公网直连'],['us-ai','美国 · 仅 AI 走洛杉矶']]) {
+        const url = new URL(entry.clash, location.origin);
+        url.searchParams.set('mode',mode);
+        const item=linkRow(label,url.pathname+url.search);
+        const install=document.createElement('a');
+        install.href='clash://install-config?url='+encodeURIComponent(url.href)+'&name='+encodeURIComponent(entry.id.toUpperCase()+' · '+mode);
+        install.rel='noopener noreferrer';
+        install.referrerPolicy='no-referrer';
+        install.className='client-import clash mode-install';
+        install.textContent='导入 Clash';
+        install.setAttribute('aria-label',entry.id.toUpperCase()+' '+label+' 导入 Clash');
+        item.querySelector('.link-row').prepend(install);
+        travelLinks.append(item);
+      }
+      card.append(travelLinks);
+    }
     if (entry.extension) links.append(linkRow('Clash Verge 全局扩展', entry.extension));
     if (entry.shadowrocket_module) {
       const module = linkRow('Telegram 分流模块（可选）', entry.shadowrocket_module, { sensitive: false, copyLabel: '复制模块' });
@@ -218,7 +246,7 @@ async function action(button, task) {
 }
 function loadError(error) {
   if (error.status === 401) { clearSession(); return; }
-  if (location.hash === '#admin') history.replaceState(null, '', location.pathname + location.search);
+  if (['#admin', '#inventory'].includes(location.hash)) history.replaceState(null, '', location.pathname + location.search);
   view(currentUser ? 'accountView' : 'loginView'); message(error.message, true);
 }
 for (const id of ['loginForm', 'activateForm', 'passwordForm']) {

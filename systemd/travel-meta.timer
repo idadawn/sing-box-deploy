@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh travel rules once a day
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+RandomizedDelaySec=300s
+Persistent=true
+[Install]
+WantedBy=timers.target

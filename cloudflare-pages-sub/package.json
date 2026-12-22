@@ -17,5 +17,8 @@
   "license": "MIT",
   "devDependencies": {
     "wrangler": "4.151.1"
+  },
+  "dependencies": {
+    "yaml": "2.8.3"
   }
 }
