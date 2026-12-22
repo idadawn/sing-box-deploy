@@ -66,11 +66,13 @@ for(const path of [
   'codex','Codex (Aperitif)','Codex (Aperitif Renderer)','codex-code-mode-host','ChatGPT',
   'claude','claude.exe','Claude Code','Claude Helper (Renderer)','Cursor','Cursor Helper (Plugin)',
   'cursor-agent','Cursor.exe','Gemini','gemini-cli','gemini-node',
+  'language_server','language_server.exe','/Applications/Antigravity.app/Contents/Resources/bin/language_server',
   '/Applications/Cursor.app/Contents/Frameworks/Extension Host',
   '/home/user/.local/share/claude/versions/2.1.15','/home/user/.local/share/cursor-agent/versions/v3/node'
 ]) assert.ok(processMatches(path),path);
 for(const path of ['node','node.exe','python3','zsh','Chrome','Terminal','agent','curl','CursorUIViewService',
-  '/opt/other/Cursor.app.backup/Contents/MacOS/node','/tmp/claude-utils','/tmp/not-codex','codex-other'])
+  '/opt/other/Cursor.app.backup/Contents/MacOS/node','/tmp/claude-utils','/tmp/not-codex','codex-other',
+  'language_server_old','language_server-helper','my-language_server'])
   assert.ok(!processMatches(path),path);
 for (const domain of ['+.claude.ai','+.new-assistant.example','+.chatgptusercontent.com','+.huggingface.co'])
   assert.ok(d['rule-providers']['travel-base'].payload.includes(domain),'embedded copy '+domain);
