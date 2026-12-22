@@ -104,7 +104,7 @@
           <h1>我的线路</h1>
           <button id="refreshUsage"><span data-icon="refresh"></span>刷新用量</button>
         </div>
-        <p id="quotaAlert" class="alert" hidden>公共套餐流量已用尽，供应商可能暂停服务。</p>
+        <p id="quotaAlert" class="alert" hidden>共享套餐流量已用尽，供应商可能暂停服务。</p>
         <div class="usage-strip surface"><div id="personalUsage"></div><div id="sharedUsage"></div></div>
         <div class="line-workspace">
           <section class="surface lines">
@@ -118,7 +118,7 @@
             </div>
             <div class="line-content">
               <div id="clients" class="switch" role="group" aria-label="选择客户端"></div>
-              <div id="modes" role="group" aria-label="分流模式"></div>
+              <div id="routing" aria-live="polite"></div>
               <div id="importActions" class="actions"></div>
               <div id="extraLinks"></div>
             </div>
@@ -214,8 +214,8 @@
     <div class="modal-body guide">
       <h3>导入订阅</h3>
       <p>选择个人线路和客户端，点击导入。若未唤起客户端，复制链接到客户端的订阅页。退出网页登录不会影响订阅更新。</p>
-      <h3>出行时切换模式</h3>
-      <p>在 Clash 里使用规则模式。旅行时，AI 走洛杉矶，其他公网流量走东京。在美国可选公网直连或仅代理 AI。内网继续使用原 WireGuard。</p>
+      <h3>智能分流</h3>
+      <p>在 Clash 中使用规则模式。AI 服务走所选线路的洛杉矶 ISP，其他公网流量走东京。访问公司内网时，请保持 WireGuard 连接。</p>
       <h3>保护专属链接</h3>
       <p>订阅链接包含个人凭据，请勿分享。如有泄露，可在账号设置里重置链接。</p>
     </div>

@@ -32,30 +32,24 @@ export async function readRules(db) {
   }});
 }
 
-export function profile(text, mode, origin, tokyo) {
-  if (!['travel','us','us-ai'].includes(mode)) throw Error('Mode');
+export function profile(text, origin, tokyo) {
   const cfg = parse(text, {maxAliasCount:50});
   const la = cfg.proxies;
   if (cfg.mode !== 'rule' || la?.length !== 2 || !['hysteria2','trojan'].every(t=>la.some(p=>p.type===t))) {
     throw Error('Select exactly one ISP');
   }
-  const home = mode === 'us', abroad = mode === 'travel';
-  const personal = home ? 'DIRECT' : 'US-AI', normal = abroad ? 'JP-DEFAULT' : 'DIRECT';
+  const personal = 'US-AI', normal = 'JP-DEFAULT';
   const group = (name, nodes) => ({name, type:'fallback', proxies:nodes,
     url:'https://cp.cloudflare.com/generate_204', interval:300, timeout:5000, 'empty-fallback':'REJECT'});
   const nodes = la.slice().sort((a,b)=>a.type===b.type?0:a.type==='hysteria2'?-1:1);
-  const groups = home ? [] : [group(personal,nodes.map(n=>n.name))];
-  cfg.proxies = home ? [] : nodes;
-  if (abroad) {
-    if (!tokyo || !tokyo.host || !tokyo.hy2 || !tokyo.trojan || !tokyo.obfs) throw Error('Tokyo unavailable');
-    const common={server:tokyo.address || tokyo.host, sni:tokyo.host, udp:true,'skip-cert-verify':false};
-    const jp=[];
-    if (tokyo.udp !== 0) jp.push({...common,name:'TOKYO-HY2',type:'hysteria2',port:tokyo.udp||443,password:tokyo.hy2,obfs:'salamander','obfs-password':tokyo.obfs,alpn:['h3']});
-    jp.push({...common,name:'TOKYO-TJ',type:'trojan',port:tokyo.tcp||443,password:tokyo.trojan,alpn:['http/1.1']});
-    cfg.proxies.push(...jp);
-    groups.push(group(normal,jp.map(n=>n.name)));
-    if (Array.isArray(cfg.dns['fake-ip-filter']) && !cfg.dns['fake-ip-filter'].includes(tokyo.host)) cfg.dns['fake-ip-filter'].push(tokyo.host);
-  }
+  if (!tokyo || !tokyo.host || !tokyo.hy2 || !tokyo.trojan || !tokyo.obfs) throw Error('Tokyo unavailable');
+  const common={server:tokyo.address || tokyo.host, sni:tokyo.host, udp:true,'skip-cert-verify':false};
+  const jp=[];
+  if (tokyo.udp !== 0) jp.push({...common,name:'TOKYO-HY2',type:'hysteria2',port:tokyo.udp||443,password:tokyo.hy2,obfs:'salamander','obfs-password':tokyo.obfs,alpn:['h3']});
+  jp.push({...common,name:'TOKYO-TJ',type:'trojan',port:tokyo.tcp||443,password:tokyo.trojan,alpn:['http/1.1']});
+  cfg.proxies = [...nodes, ...jp];
+  const groups = [group(personal,nodes.map(n=>n.name)),group(normal,jp.map(n=>n.name))];
+  if (Array.isArray(cfg.dns['fake-ip-filter']) && !cfg.dns['fake-ip-filter'].includes(tokyo.host)) cfg.dns['fake-ip-filter'].push(tokyo.host);
   cfg['proxy-groups']=groups;
   const original=cfg['rule-providers'], providers={};
   for (const name of ['loyalsoldier-private','loyalsoldier-lancidr','loyalsoldier-reject']) {
@@ -77,7 +71,7 @@ export function profile(text, mode, origin, tokyo) {
   for (const k of Object.keys(policy)) {
     if (k.startsWith('geosite:cn') || k.startsWith('+.paypal')) delete policy[k];
   }
-  const resolve = key=> key==='DIRECT'? ['system'] : ['https://1.1.1.1/dns-query#'+key,'https://8.8.8.8/dns-query#'+key];
+  const resolve = key=> ['https://1.1.1.1/dns-query#'+key,'https://8.8.8.8/dns-query#'+key];
   policy['rule-set:loyalsoldier-private']=['system'];
   policy['geosite:private']=['system'];
   for (const key of ['travel-base','travel-ai']) policy['rule-set:'+key]=resolve(personal);
