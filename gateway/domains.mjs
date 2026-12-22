@@ -5,18 +5,22 @@ export const ai = [
   "+.claude.ai", "+.servd-anthropic-website.b-cdn.net", "+.claude.com", "+.claudeusercontent.com",
   "+.gemini.google.com", "+.aistudio.google.com", "+.ai.google.dev", "+.bard.google.com",
   "+.generativelanguage.googleapis.com", "+.aiplatform.googleapis.com", "+.proactivebackend-pa.googleapis.com", "+.alkalimakersuite-pa.clients6.google.com",
-  "+.deepseek.com", "+.deepseek.ai", "+.perplexity.ai", "+.grok.com",
+  "+.perplexity.ai", "+.grok.com",
   "+.x.ai", "+.githubcopilot.com", "+.copilot.microsoft.com", "+.copilot-proxy.githubusercontent.com",
   "+.openrouter.ai", "+.poe.com", "+.mistral.ai", "+.cohere.com",
   "+.cohere.ai", "+.groq.com", "+.groqcloud.com", "+.together.ai",
   "+.together.xyz", "+.fireworks.ai", "+.replicate.com", "+.replicate.delivery",
   "+.stability.ai", "+.midjourney.com", "+.cursor.com", "+.cursor.sh",
-  "+.codeium.com", "+.windsurf.com", "+.qwen.ai", "+.dashscope.aliyuncs.com",
+  "+.codeium.com", "+.windsurf.com", "+.qwen.ai",
   "+.tavily.com", "+.exa.ai", "+.chatgptusercontent.com", "+.openai-cdn.com",
   "+.waa-pa.clients6.google.com", "+.ai.google.com", "+.hf.co", "+.hf.space",
   "+.huggingface.co", "+.huggingfaceusercontent.com", "+.copilot-telemetry.githubusercontent.com",
   "+.copilot-telemetry-service.githubusercontent.com", "+.notebooklm.google.com"
 ];
+
+// Mainland AI that goes out directly. The daily upstream lists and cached client copies
+// still contain DeepSeek, so these need rules ahead of the AI rule sets.
+export const mainlandAI = ["deepseek.com", "deepseek.ai", "deepseeksvc.com", "dashscope.aliyuncs.com"];
 
 // Clash Verge Rev rotates through these exact hosts for the home IP card.
 export const ipChecks = [
