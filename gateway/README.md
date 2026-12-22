@@ -26,7 +26,7 @@
 
 在 Clash 的「代理」中，带地区名的「自动选择」只在同一地区的 Hysteria2 和 Trojan 之间切换。美国按测速选择，每 5 分钟检查一次，切换容差为 30 毫秒。东京优先用建连更快的 Hysteria2，每 30 秒检查一次，不通时改用 Trojan，恢复后自动切回。也可手动指定协议。美国节点均不可用时，已识别的 AI、Google 与支付请求失败。即使切换其他组，AI、Google 与支付组也没有东京和直连选项。首页 IP 反映这条线路的美国出口，普通网站仍会看到各自分组的实际出口。
 
-在规则模式下，Codex、Claude Code、Cursor、Gemini、Google Antigravity 的 `language_server` 等应用通过进程名或程序路径匹配。局域网和 WireGuard 例外仍有效。这些应用即便访问普通公网域名也走美国。其他程序访问已识别的 AI 域名仍走美国。进程识别依赖客户端能读取连接所属进程。外部浏览器、通用解释器和独立子进程不继承父应用的分流策略。全局模式、绕过代理或进程与域名均未识别的流量不受此限制。
+在规则模式下，Codex、Claude Code、Cursor、Gemini、Google Antigravity（主程序 `Antigravity`、各 `Antigravity Helper` / `Antigravity Helper (Renderer)`、内置 `language_server`）等应用通过进程名或程序路径匹配。局域网和 WireGuard 例外仍有效。这些应用即便访问普通公网域名也走美国。其他程序访问已识别的 AI 域名仍走美国。进程识别依赖客户端能读取连接所属进程。外部浏览器、通用解释器和独立子进程不继承父应用的分流策略。全局模式、绕过代理或进程与域名均未识别的流量不受此限制。
 
 macOS 上以 Node.js 运行的 Gemini CLI 可选用 [专用启动脚本](../scripts/gemini-node.py)。用 `/usr/bin/python3 /path/to/gemini-node.py "$@"` 替换原有 shell 函数中启动 Gemini 的那一行，保留原代理环境变量。脚本使用本机 Node 的副本 `gemini-node` 运行原 CLI，按已安装版本更新，其他 Node 程序不受影响。首次启动后在 Clash 连接详情中确认进程名及命中的策略。
 
