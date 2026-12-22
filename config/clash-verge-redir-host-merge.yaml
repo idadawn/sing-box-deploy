@@ -1,0 +1,5 @@
+# Profile Enhancement Merge Template for Clash Verge
+# Managed locally by sing-box-deploy scripts/clash-verge-redir-host.py.
+# Keep real DNS answers so Clash Verge 2.6+ does not replace system DNS with its fake-IP placeholder.
+dns:
+  enhanced-mode: redir-host
