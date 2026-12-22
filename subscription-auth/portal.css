@@ -153,6 +153,11 @@ progress::-webkit-progress-value { background:var(--solid); border-radius:9px }
 #extraLinks button { font-size:12px; padding-inline:0 }
 #billingCycle { margin-top:18px }
 #accountOverview { overflow:hidden }
+#accountList { overflow:hidden }
+#accountList .actions { gap:4px 12px }
+#accountList .text-btn { padding-inline:0 }
+#accountList .text-btn:hover:not(:disabled) { background:none; text-decoration:underline }
+#accountForm .modal-body div>:is(p,label)+p { margin-top:8px }
 #adminAccount { width:auto; min-width:140px }
 .table-title { padding:22px 24px }
 .table-notes { padding:18px 24px; display:grid; gap:4px }
@@ -266,6 +271,7 @@ dialog form { gap:0; display:block }
 }
 @media(max-width:415px) {
   nav a { font-size:13px; gap:5px }
+  nav:has(#accountsLink:not([hidden])) .icon { display:none }
   #accountName { display:none }
   .frame { width:calc(100% - 28px) }
   #importActions>* { font-size:13px }

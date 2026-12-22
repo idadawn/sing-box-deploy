@@ -190,6 +190,66 @@ export async function inventoryAdmin(request, env) {
   }
 }
 
+// A deleted account keeps a disabled, empty row. The gateway goes on reporting its
+// counters, and the usage endpoint rejects a whole report that names an unknown account.
+const DELETED = "enabled = 0 AND password_hash IS NULL AND scopes = '[]'";
+export async function deletedAccounts(db) {
+  const { results } = await db.prepare('SELECT username FROM users WHERE ' + DELETED).all();
+  return new Set(results.map(row => row.username));
+}
+
+async function manageAccount(request, env, admin) {
+  const db = env.SUB_AUTH_DB;
+  if (request.method === 'GET') {
+    const { results } = await db.prepare(`SELECT username, scopes, enabled, created_at, invite_expires, password_hash IS NOT NULL AS activated,
+      invite_hash IS NOT NULL AS invited FROM users WHERE NOT (${DELETED}) ORDER BY username`).all();
+    return json({ accounts: results.map(row => ({
+      username: row.username, lines: scopes(row).filter(id => id !== 'tx'), created_at: row.created_at,
+      is_admin: isAdministrator(env, row.username),
+      status: !row.enabled ? 'disabled' : row.invited ? (row.invite_expires > now() ? 'invited' : 'expired') : row.activated ? 'active' : 'expired',
+    })) });
+  }
+  if (request.method !== 'POST') return error('Method not allowed', 405);
+  if (request.headers.get('Origin') !== new URL(request.url).origin) return error('请求来源不正确', 403);
+  const body = await readBody(request);
+  const username = body?.username;
+  if (!['reset', 'delete'].includes(body?.action) || typeof username !== 'string' || !USERNAME.test(username)) return error('请求格式不正确', 400);
+  if (await limited(db, 'admin:' + admin, 60)) return error('操作过于频繁，请 15 分钟后重试', 429);
+  if (isAdministrator(env, username)) return error('不能在此操作管理员账号，请在账号设置中修改自己的密码', 409);
+  if (body.action === 'delete') {
+    if (body.confirm !== username) return error('请输入账号名确认删除', 400);
+    const [changed] = await db.batch([
+      db.prepare(`UPDATE users SET enabled = 0, scopes = '[]', password_hash = NULL, password_salt = NULL, invite_hash = NULL,
+        invite_expires = NULL, token_version = ? WHERE username = ? AND NOT (${DELETED})`).bind(randomToken(), username),
+      db.prepare('DELETE FROM sessions WHERE username = ?').bind(username),
+    ]);
+    return changed.meta.changes === 1 ? json({ ok: true }) : error('账号不存在', 404);
+  }
+  // The old password stops working at once. A random value that no password hashes to keeps
+  // the account activated, so existing subscription links continue to update.
+  const invite = randomToken(), expires = now() + 86400;
+  const [changed] = await db.batch([
+    db.prepare(`UPDATE users SET password_hash = CASE WHEN password_hash IS NULL THEN NULL ELSE ? END, password_salt = ?,
+      invite_hash = ?, invite_expires = ? WHERE username = ? AND enabled = 1`)
+      .bind(randomToken(), randomToken(), await digest(invite), expires, username),
+    db.prepare('DELETE FROM sessions WHERE username = ? AND EXISTS (SELECT 1 FROM users WHERE username = ? AND enabled = 1)').bind(username, username),
+  ]);
+  return changed.meta.changes === 1 ? json({ invite, expires }) : error('账号不存在或已停用', 404);
+}
+
+export async function accountAdmin(request, env) {
+  try {
+    if (!env.SUB_AUTH_DB || typeof env.SUB_AUTH_KEY !== 'string' || env.SUB_AUTH_KEY.length < 43) return secure(error('登录服务暂不可用', 503));
+    // Browser sessions only. A leaked subscription link must never manage accounts.
+    const user = request.headers.has('Authorization') || new URL(request.url).search ? null : await sessionUser(request, env.SUB_AUTH_DB);
+    if (!user) return secure(error('请先登录', 401));
+    if (!isAdministrator(env, user.username)) return secure(error('仅管理员可管理账号', 403));
+    return secure(await manageAccount(request, env, user.username));
+  } catch {
+    return secure(error('账号服务暂不可用，请稍后重试', 503));
+  }
+}
+
 export async function agentRequest(request, env) {
   const secret = env.SUB_EGRESS_KEY;
   const auth = request.headers.get('Authorization') || '';
@@ -208,6 +268,7 @@ export function createHandler({ catalog, globalSource, handlers, accountCredenti
     const url = new URL(request.url), path = url.pathname;
     if (path === '/api/agent/egress') return agentRequest(request, env);
     if (path === '/api/admin/egress-inventory' || path === '/api/admin/egress-routes') return inventoryAdmin(request, env);
+    if (path === '/api/admin/accounts') return accountAdmin(request, env);
     if (path === '/api/usage/report') return ingestUsage(context, catalog);
     // Explicit public allowlist; never pass arbitrary generated files to ASSETS.
     if (request.method === 'GET' || request.method === 'HEAD') {
@@ -237,6 +298,8 @@ export function createHandler({ catalog, globalSource, handlers, accountCredenti
       if (selected.length > 1 || (selected.length && !USERNAME.test(selected[0]))) return error('无效的账号查询', 400);
       const usage = await accountUsage(env.SUB_AUTH_DB, env, assigned, user.username);
       const overview = await billingOverview(env.SUB_AUTH_DB, env, usage.shared);
+      const deleted = await deletedAccounts(env.SUB_AUTH_DB);
+      overview.accounts = overview.accounts.filter(item => !deleted.has(item.username));
       const accountNames = overview.accounts.map(item => item.username);
       if (selected.length && !accountNames.includes(selected[0])) return error('账号不存在', 404);
       return json({ ...overview, accounts: selected.length ? overview.accounts.filter(item => item.username === selected[0]) : overview.accounts,

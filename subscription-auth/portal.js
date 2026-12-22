@@ -26,6 +26,7 @@ const paths = {
   logout: 'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
   download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM2 12h20M12 2c6 6 6 14 0 20C6 16 6 8 12 2Z',
+  users: 'M12 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM1 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8m3 4c3 1 4 3 4 5',
   gauge: 'M4 18a10 10 0 1 1 16 0M12 14l5-6M11 14a1 1 0 1 0 2 0 1 1 0 0 0-2 0Z',
 };
 function icon(name) {
@@ -105,9 +106,14 @@ function view(name) {
   $('loading').hidden = true;
   $('authShell').hidden = !auth;
   $('workspace').hidden = auth;
-  for (const id of ['loginView', 'activateView', 'accountView', 'adminView', 'inventoryView', 'settingsView'])
+  for (const id of ['loginView', 'activateView', 'accountView', 'adminView', 'inventoryView', 'accountsView', 'settingsView'])
     $(id).hidden = id !== name;
-  const active = { accountView: 'homeLink', adminView: 'adminLink', inventoryView: 'inventoryLink' }[name];
+  const active = {
+    accountView: 'homeLink',
+    adminView: 'adminLink',
+    inventoryView: 'inventoryLink',
+    accountsView: 'accountsLink',
+  }[name];
   for (const a of document.querySelectorAll('nav a')) {
     if (a.id === active) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -357,6 +363,106 @@ async function loadAdmin() {
   );
   view('adminView');
 }
+const accountStatus = {
+  active: ['正常', 'good'],
+  invited: ['待设置密码', ''],
+  expired: ['链接已过期', 'bad'],
+  disabled: ['已停用', ''],
+};
+async function loadAccounts() {
+  const revision = sessionRevision,
+    id = ++requestId;
+  if (!currentUser?.is_admin) return;
+  const data = await api('/api/admin/accounts');
+  if (revision !== sessionRevision || id !== requestId || location.hash !== '#accounts') return;
+  $('accountRows').replaceChildren();
+  for (const account of data.accounts) {
+    const tr = $('accountRows').insertRow(),
+      name = account.username.toUpperCase();
+    const user = el('span', 'identity');
+    user.append(initials(account.username), name);
+    if (account.is_admin) user.append(el('span', 'badge', '管理员'));
+    cell(tr, '账号').append(user);
+    cell(tr, '可用线路', account.is_admin ? '全部线路' : account.lines.map(lineName).join('、') || '未分配');
+    const [text, tone] = accountStatus[account.status];
+    cell(tr, '状态').append(el('span', 'badge ' + tone, text));
+    cell(tr, '创建时间', new Date(account.created_at * 1000).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }));
+    const actions = el('div', 'actions');
+    if (account.is_admin) actions.append(el('span', 'hint', '在账号设置中修改密码'));
+    else {
+      if (account.status !== 'disabled') {
+        const reset = button('重置密码', () => openAccount('reset', account.username), 'text-btn');
+        reset.setAttribute('aria-label', '重置 ' + name + ' 的密码');
+        actions.append(reset);
+      }
+      const remove = button('删除', () => openAccount('delete', account.username), 'text-btn danger');
+      remove.setAttribute('aria-label', '删除账号 ' + name);
+      actions.append(remove);
+    }
+    cell(tr, '操作').append(actions);
+  }
+  view('accountsView');
+}
+let accountTask = null,
+  accountBusy = false;
+function accountError(text = '') {
+  const box = $('accountForm').querySelector('.form-error');
+  box.textContent = text;
+  box.hidden = !text;
+}
+function openAccount(kind, username) {
+  const removing = kind === 'delete';
+  accountTask = { action: kind, username };
+  $('accountTitle').textContent = (removing ? '删除账号 ' : '重置密码 · ') + username.toUpperCase();
+  $('resetInfo').hidden = removing;
+  $('deleteInfo').hidden = $('deleteConfirm').hidden = !removing;
+  $('deleteName').textContent = username;
+  $('deleteInput').required = removing;
+  $('inviteResult').hidden = $('inviteCopy').hidden = true;
+  $('accountCancel').textContent = '取消';
+  $('accountSubmit').hidden = false;
+  $('accountSubmit').className = removing ? 'danger' : 'primary';
+  $('accountSubmit').textContent = removing ? '删除账号' : '重置密码';
+  accountError();
+  $('accountDialog').showModal();
+  if (removing) $('deleteInput').focus();
+}
+async function submitAccount() {
+  const task = accountTask,
+    revision = sessionRevision;
+  if (!task || accountBusy) return;
+  const confirm = $('deleteInput').value.trim().toLowerCase();
+  if (task.action === 'delete' && confirm !== task.username) return accountError('输入的账号名不一致');
+  accountError();
+  accountBusy = $('accountSubmit').disabled = true;
+  try {
+    const result = await api('/api/admin/accounts', task.action === 'delete' ? { ...task, confirm } : task);
+    if (revision !== sessionRevision) return;
+    if (task.action === 'delete') {
+      $('accountDialog').close();
+      message('账号 ' + task.username.toUpperCase() + ' 已删除');
+    } else {
+      // The server keeps only a hash, so this is the one chance to copy the link.
+      $('resetInfo').hidden = $('accountSubmit').hidden = true;
+      $('inviteResult').hidden = $('inviteCopy').hidden = false;
+      $('inviteLink').value = location.origin + '/#invite=' + result.invite;
+      $('inviteExpires').textContent =
+        '只能使用一次，' + localDate(result.expires) + ' 前有效（北京时间）。关闭后无法再次查看，可以重新生成。';
+      $('inviteCopy').textContent = '复制链接';
+      $('accountCancel').textContent = '完成';
+      $('inviteCopy').focus();
+    }
+    loadAccounts().catch(loadError);
+  } catch (e) {
+    if (revision !== sessionRevision) return;
+    if (e.status === 401 || e.status === 403) {
+      $('accountDialog').close();
+      loadError(e);
+    } else accountError(e.message || '操作失败，请重试');
+  } finally {
+    accountBusy = $('accountSubmit').disabled = false;
+  }
+}
 // Legacy inventory scripts expose load/clear but expect the removed routeCenter DOM.
 // Keep login, subscriptions and logout independent of a missing or outdated admin UI.
 function inventoryUI() {
@@ -364,9 +470,9 @@ function inventoryUI() {
   return typeof ui?.canLeave === 'function' ? ui : null;
 }
 function clearAdmin() {
-  for (const k of ['accountOverview', 'adminAccountDetail', 'adminSharedUsage']) $(k).replaceChildren();
+  for (const k of ['accountOverview', 'adminAccountDetail', 'adminSharedUsage', 'accountRows']) $(k).replaceChildren();
   $('adminAccount').replaceChildren(new Option('全部账号', ''));
-  $('adminLink').hidden = $('inventoryLink').hidden = true;
+  $('adminLink').hidden = $('inventoryLink').hidden = $('accountsLink').hidden = true;
   inventoryUI()?.clear();
 }
 function clearSession() {
@@ -412,6 +518,7 @@ async function load() {
   $('avatar').textContent = data.username.slice(0, 2).toUpperCase();
   $('adminLink').hidden = !data.is_admin || !data.usage?.account_mode;
   $('inventoryLink').hidden = !data.is_admin || !inventory;
+  $('accountsLink').hidden = !data.is_admin;
   if (data.is_admin && !inventory) {
     if (location.hash === '#inventory') history.replaceState(null, '', location.pathname + location.search);
     message('出口台账未能加载，请刷新页面后重试。', true);
@@ -422,11 +529,12 @@ async function load() {
     return;
   }
   if (location.hash === '#admin' && data.is_admin && data.usage?.account_mode) return loadAdmin();
+  if (location.hash === '#accounts' && data.is_admin) return loadAccounts();
   if (location.hash === '#settings') {
     view('settingsView');
     return;
   }
-  if (['#inventory', '#admin'].includes(location.hash)) {
+  if (['#inventory', '#admin', '#accounts'].includes(location.hash)) {
     history.replaceState(null, '', location.pathname + location.search);
     message('没有该页面的访问权限', true);
   }
@@ -500,6 +608,30 @@ $('logout').onclick = (e) =>
 $('refreshUsage').onclick = (e) => action(e.currentTarget, load);
 $('adminAccount').onchange = (e) => action(e.currentTarget, loadAdmin);
 $('refreshAdmin').onclick = (e) => action(e.currentTarget, loadAdmin);
+$('refreshAccounts').onclick = (e) => action(e.currentTarget, loadAccounts);
+$('accountForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  submitAccount();
+});
+for (const b of $('accountDialog').querySelectorAll('[data-close]'))
+  b.onclick = () => accountBusy || $('accountDialog').close();
+$('accountDialog').addEventListener('cancel', (event) => {
+  if (accountBusy) event.preventDefault();
+});
+$('accountDialog').addEventListener('close', () => {
+  accountTask = null;
+  $('accountForm').reset();
+  $('inviteLink').value = '';
+});
+$('inviteCopy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('inviteLink').value);
+    $('inviteCopy').textContent = '已复制';
+  } catch {
+    $('inviteLink').select();
+    $('inviteExpires').textContent = '无法自动复制，请手动复制选中的链接。';
+  }
+};
 $('rotate').onclick = (e) => {
   if (!window.confirm('重置后所有旧链接会立即失效。确认重置并在所有设备上重新导入吗？')) return;
   action(e.currentTarget, async () => {

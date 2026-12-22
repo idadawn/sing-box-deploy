@@ -42,8 +42,9 @@ try {
     counters: [{ meter: 'machine', upload_bytes: 123, download_bytes: 456, started_at: now, observed_at: now, has_gap: true }],
     account_usage: { service_id: '123', reset_at: reset, start_at: start,
       counters: [...names, '__legacy__'].map((account, i) => ({ account, upload_bytes: (i+1)*GB, download_bytes: (i+2)*GB, started_at: start, observed_at: now, has_gap: false })) } });
-  const signed = await fetch(origin + '/api/usage/report', { method: 'POST', body: report, headers: {
-    'Content-Type': 'application/json', 'X-Meter-Timestamp': String(now), 'X-Meter-Signature': createHmac('sha256', key).update(now + '.' + report).digest('hex') } });
+  const send = body => fetch(origin + '/api/usage/report', { method: 'POST', body, headers: {
+    'Content-Type': 'application/json', 'X-Meter-Timestamp': String(now), 'X-Meter-Signature': createHmac('sha256', key).update(now + '.' + body).digest('hex') } });
+  const signed = await send(report);
   assert.equal(signed.status, 200, await signed.text());
   assert.equal((await req('/api/admin/usage')).status, 401);
   for (const [i, name] of names.entries()) {
@@ -97,8 +98,18 @@ try {
     await req('/api/logout', cookie, {});
     assert.equal((await req('/api/admin/usage', cookie)).status, 401, 'Expired/revoked sessions cannot reuse admin access');
   }
+  // The gateway goes on reporting a deleted account. Its report must stay valid for everyone else.
+  const adminLogin = await req('/api/login', null, { username: 'dawn', password: demoPassword }), adminCookie = adminLogin.headers.get('Set-Cookie').split(';')[0];
+  assert.deepEqual((await (await req('/api/admin/accounts', adminCookie)).json()).accounts.map(a => a.username), [...names].sort());
+  assert.equal((await req('/api/admin/accounts', adminCookie, { action: 'delete', username: 'crj', confirm: 'crj' })).status, 200);
+  const later = await send(JSON.stringify({ ...JSON.parse(report), sequence: 2 }));
+  assert.equal(later.status, 200, await later.text());
+  const remaining = await (await req('/api/admin/usage', adminCookie)).json();
+  assert.deepEqual(remaining.account_names.sort(), ['dawn', 'gj', 'zw']); assert.equal(remaining.accounts.length, 3);
+  assert.equal((await req('/api/admin/usage?account=crj', adminCookie)).status, 404);
+  assert.equal((await req('/api/login', null, { username: 'crj', password: demoPassword })).status, 401);
   for (const path of ['/functions/_private/accounts.mjs', '/private-account-credentials.json', '/wrangler.toml']) assert.equal((await req(path)).status, 404);
-  console.log('Account runtime passed: ISP/direct credentials isolated per account, admin uses own identity, common billing cycle, private overview, and all client formats');
+  console.log('Account runtime passed: ISP/direct credentials isolated per account, admin uses own identity, common billing cycle, private overview, account deletion, and all client formats');
 } finally {
   if (runtime && runtime.exitCode === null) await new Promise(r => { runtime.once('exit', r); runtime.kill('SIGTERM'); });
   rmSync(directory, { recursive: true, force: true });

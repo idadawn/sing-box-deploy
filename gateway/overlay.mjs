@@ -1,4 +1,4 @@
-import {inventoryAdmin, agentRequest, sessionUser, tokenUser, secure, equal} from '../subscription-auth/auth.mjs';
+import {accountAdmin, deletedAccounts, inventoryAdmin, agentRequest, sessionUser, tokenUser, secure, equal} from '../subscription-auth/auth.mjs';
 import {aiSnapshot, profile, readRules, refresh} from './travel.mjs';
 
 const fail = status => secure(Response.json({error:'线路不可用'}, {status}));
@@ -48,6 +48,15 @@ export function overlay(original) {
         // Older base workers serve inventory files with a four-hour public cache lifetime.
         if (path==='/inventory.js' || path==='/inventory.css') return secure(await original.fetch(request,env,ctx));
         if (path==='/api/admin/egress-routes' || path==='/api/admin/egress-inventory') return inventoryAdmin(request,env);
+        if (path==='/api/admin/accounts') return accountAdmin(request,env);
+        if (path==='/api/admin/usage' && request.method==='GET') {
+          // Older base workers list every row, including deleted accounts.
+          const result=await original.fetch(request,env,ctx);
+          if (!result.ok) return result;
+          const data=await result.json(), deleted=await deletedAccounts(env.SUB_AUTH_DB);
+          return secure(Response.json({...data,accounts:data.accounts.filter(a=>!deleted.has(a.username)),
+            account_names:data.account_names.filter(name=>!deleted.has(name))}));
+        }
         if (path==='/api/agent/egress') return agentRequest(request,env);
         if (path==='/api/agent/meta') {
           if (request.method!=='POST' || url.search || request.headers.has('Cookie') ||

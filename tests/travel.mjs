@@ -257,6 +257,17 @@ for (const raw of [true,false]){
   assert.equal(raw?data:atob(data),'trojan://BOB-TJ@example.org:443#NORTH-TJ\nhysteria2://key@example.org:443#NORTH-HY2');
 }
 assert.equal((await request('/v2?isp=north','GET',renamed)).status,403);
+// The base worker lists deleted accounts and does not know the account API.
+const deletedDb={prepare:sql=>({all:async()=>{assert.ok(sql.includes('enabled = 0'));return {results:[{username:'gone'}]};}})};
+let baseStatus=200;
+const usage=overlay({fetch:async()=>baseStatus===200?Response.json({shared:1,accounts:[{username:'alice'},{username:'gone'}],
+  account_names:['alice','gone']}):Response.json({error:'no'},{status:baseStatus})});
+const usageRequest=()=>usage.fetch(new Request(portal+'/api/admin/usage'),{SUB_AUTH_DB:deletedDb});
+assert.deepEqual(await (await usageRequest()).json(),{shared:1,accounts:[{username:'alice'}],account_names:['alice']});
+baseStatus=403;
+assert.equal((await usageRequest()).status,403);
+for(const method of ['GET','POST'])
+  assert.equal((await usage.fetch(new Request(portal+'/api/admin/accounts',{method}),{...env,SUB_ADMIN_USERS:'alice'})).status,401);
 record=null;
 assert.equal((await request(oldLink)).status,503);
 console.log('Smart routing, legacy links, ACL delegation, Tokyo TCP fallback and last good snapshot passed.');

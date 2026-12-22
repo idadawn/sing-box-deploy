@@ -85,6 +85,7 @@
           <a href="#" id="homeLink"><span data-icon="network"></span>我的线路</a>
           <a href="#inventory" id="inventoryLink" hidden><span data-icon="server"></span>出口台账</a>
           <a href="#admin" id="adminLink" hidden><span data-icon="chart"></span>流量后台</a>
+          <a href="#accounts" id="accountsLink" hidden><span data-icon="users"></span>账号管理</a>
         </nav>
         <div class="profile">
           <button type="button" id="help" class="plain icon-only" aria-label="使用帮助" title="使用帮助" data-icon="help"></button>
@@ -138,6 +139,18 @@
           <div id="adminSharedUsage"></div><div id="adminAccountDetail" hidden></div>
         </div>
         <section class="surface" id="accountOverview"></section>
+      </section>
+      <section id="accountsView" hidden>
+        <div class="heading">
+          <div><h1>账号管理</h1><p class="sub">门户登录账号。出口 IP 在出口台账中维护。</p></div>
+          <button id="refreshAccounts"><span data-icon="refresh"></span>刷新</button>
+        </div>
+        <section class="surface" id="accountList">
+          <table>
+            <thead><tr><th>账号</th><th>可用线路</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+            <tbody id="accountRows"></tbody>
+          </table>
+        </section>
       </section>
       <section id="settingsView" hidden>
         <div class="heading"><h1>账号设置</h1><a class="button" href="#">返回线路</a></div>
@@ -220,6 +233,32 @@
       <h3>保护专属链接</h3>
       <p>订阅链接包含个人凭据，请勿分享。如有泄露，可在账号设置里重置链接。</p>
     </div>
+  </dialog>
+  <dialog id="accountDialog" aria-labelledby="accountTitle">
+    <form id="accountForm" autocomplete="off">
+      <div class="modal-head"><h2 id="accountTitle"></h2><button class="plain icon-only" type="button" data-close data-icon="close" aria-label="关闭"></button></div>
+      <div class="modal-body">
+        <div id="resetInfo" hidden>
+          <p>当前密码立即失效，已登录的网页会退出。订阅链接不变，设备上的配置不受影响。</p>
+          <p>系统会生成一条设置密码的链接，请发给账号使用者。</p>
+        </div>
+        <div id="deleteInfo" hidden>
+          <p>该账号将无法登录，订阅链接停止更新。删除后不能在页面上恢复。</p>
+          <p class="notice">已导入设备的节点在网关更换凭据前仍可连接。</p>
+        </div>
+        <label id="deleteConfirm" hidden><span>输入账号名 <code id="deleteName"></code> 确认</span><input id="deleteInput" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="32"></label>
+        <div id="inviteResult" hidden>
+          <label>设置密码的链接<input id="inviteLink" readonly></label>
+          <p class="hint" id="inviteExpires"></p>
+        </div>
+        <p class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" data-close id="accountCancel">取消</button>
+        <button type="button" id="inviteCopy" class="primary" hidden>复制链接</button>
+        <button type="submit" id="accountSubmit"></button>
+      </div>
+    </form>
   </dialog>
   <dialog id="editor" aria-labelledby="editorTitle">
     <form id="endpointForm" autocomplete="off">
