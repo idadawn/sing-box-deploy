@@ -37,7 +37,7 @@ export async function buildFixture(directory, authEnv = {}) {
   writeFileSync(resolve(directory, 'subscriptions.json'), JSON.stringify(entries.map(e => ({ ...e, v2: '/v2?isp=' + e.id, clash: '/c?isp=' + e.id, shadowrocket: '/v2?isp=' + e.id, shadowrocket_module: '/sr' })).concat({ id: 'tx', kind: 'tx-direct', host: '198.51.100.10', v2: '/tx-v2', clash: '/tx', shadowrocket: '/tx-v2', shadowrocket_module: '/sr' })));
   buildAuth(directory, { SUB_AUTH_ENABLED: 'true', SUB_AUTH_D1_ID: '00000000-0000-0000-0000-000000000000', ...authEnv });
   const index = resolve(directory, 'index.html');
-  writeFileSync(index, readFileSync(index, 'utf8').replace('个人空间', '测试预览 · 虚构数据'));
+  writeFileSync(index, readFileSync(index, 'utf8').replace('<body>', '<body><p role="note">测试预览 · 虚构数据</p>'));
   const secret = randomToken();
   writeFileSync(resolve(directory, '.dev.vars'), 'SUB_AUTH_KEY=' + secret + '\nSUB_METER_KEY=' + randomToken() + '\n', { mode: 0o600 });
   let sql = readFileSync(new URL('../subscription-auth/schema.sql', import.meta.url), 'utf8');

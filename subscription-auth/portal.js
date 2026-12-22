@@ -1,273 +1,526 @@
-const $ = id => document.getElementById(id);
-const KIB = 1024, MIB = KIB ** 2, GIB = KIB ** 3;
-const formatTraffic = bytes => {
-  if (bytes == null) return '—';
-  const [scale, unit] = bytes >= GIB ? [GIB, 'GB'] : bytes >= MIB ? [MIB, 'MB'] : bytes >= KIB ? [KIB, 'KB'] : [1, 'B'];
-  return (bytes / scale).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' ' + unit;
+'use strict';
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+}
+const paths = {
+  network: 'M3 7h5v5H3zM16 3h5v5h-5zM16 16h5v5h-5zM8 9h4V5h4M12 9v10h4',
+  server: 'M3 4h18v6H3zM3 14h18v6H3zM7 7h1m-1 10h1',
+  chart: 'M4 3v17h17M9 15V9m5 6V5m5 10v-4',
+  down: 'M6 9l6 6 6-6',
+  left: 'm15 6-6 6 6 6',
+  right: 'm9 6 6 6-6 6',
+  arrow: 'M4 12h16m-6-6 6 6-6 6',
+  plus: 'M12 4v16M4 12h16',
+  close: 'M5 5l14 14M19 5 5 19',
+  check: 'M5 12l4 4L20 5',
+  search: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5',
+  copy: 'M9 9h11v12H9zM15 5V3H4v12h1.5',
+  archive: 'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
+  refresh: 'M20 9a8 8 0 0 0-14-3L4 9m0-5v5h5m-5 6a8 8 0 0 0 14 3l2-3m0 5v-5h-5',
+  help: 'M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0ZM9 9a3 3 0 1 1 4 3c-1 .4-1 1-1 1.8M12 17h.01',
+  settings: 'M4 7h5m4 0h7M4 17h10m4 0h2M13 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0Zm5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+  logout: 'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM2 12h20M12 2c6 6 6 14 0 20C6 16 6 8 12 2Z',
+  gauge: 'M4 18a10 10 0 1 1 16 0M12 14l5-6M11 14a1 1 0 1 0 2 0 1 1 0 0 0-2 0Z',
 };
-const localDate = seconds => seconds ? new Date(seconds * 1000).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) : '待同步';
+function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', paths[name]);
+  svg.append(path);
+  return svg;
+}
+for (const n of document.querySelectorAll('[data-icon]')) n.prepend(icon(n.dataset.icon));
+function button(text, onClick, cls = '', glyph) {
+  const b = el('button', cls, text);
+  if (glyph) b.prepend(icon(glyph));
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+function cell(row, title, text) {
+  const td = el('td', '', text);
+  td.dataset.label = title;
+  row.append(td);
+  return td;
+}
+function initials(s) {
+  const n = el('span', 'avatar', s.slice(0, 2).toUpperCase());
+  n.setAttribute('aria-hidden', 'true');
+  n.dataset.tone = String([...s].reduce((a, c) => a + c.charCodeAt(0), 0) % 5);
+  return n;
+}
+let toast;
+function message(text = '', failed = false) {
+  clearTimeout(toast);
+  $('message').textContent = text;
+  $('message').className = failed ? 'error' : '';
+  if (text) toast = setTimeout(() => message(), failed ? 7000 : 3200);
+}
+async function copy(value, subject, control) {
+  try {
+    await navigator.clipboard.writeText(value);
+    message(subject + '已复制');
+  } catch {
+    const input = el('input');
+    input.readOnly = true;
+    input.value = value;
+    input.setAttribute('aria-label', subject);
+    control.after(input);
+    input.select();
+    input.addEventListener('blur', () => input.remove(), { once: true });
+    message('请手动复制选中的' + subject);
+  }
+}
+function formatTraffic(bytes) {
+  if (bytes == null) return '—';
+  const power = Math.min(4, Math.floor(Math.log(Math.max(bytes, 1)) / Math.log(1024)));
+  return (
+    (bytes / 1024 ** power).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) +
+    ' ' +
+    ['B', 'KB', 'MB', 'GB', 'TB'][power]
+  );
+}
+const localDate = (seconds) =>
+  seconds
+    ? new Date(seconds * 1000).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
+    : '待同步';
 let invite = new URLSearchParams(location.hash.slice(1)).get('invite');
-let currentUser = null, sessionRevision = 0;
-if (invite) history.replaceState(null, '', location.pathname); // Never send invitation in Referer/query logs.
-function message(text = '', failed = false) { $('message').textContent = text; $('message').className = failed ? 'error' : ''; }
+let currentUser = null,
+  sessionRevision = 0,
+  requestId = 0;
+let lineId = '',
+  client = 'clash',
+  mode = '';
+if (invite) history.replaceState(null, '', location.pathname);
 function view(name) {
-  for (const id of ['loginView', 'activateView', 'accountView', 'adminView', 'inventoryView']) $(id).hidden = id !== name;
-  $('pageBadge').textContent = ['adminView', 'inventoryView'].includes(name) ? '管理后台' : '个人空间';
+  const auth = ['loginView', 'activateView'].includes(name);
+  $('loading').hidden = true;
+  $('authShell').hidden = !auth;
+  $('workspace').hidden = auth;
+  for (const id of ['loginView', 'activateView', 'accountView', 'adminView', 'inventoryView', 'settingsView'])
+    $(id).hidden = id !== name;
+  const active = { accountView: 'homeLink', adminView: 'adminLink', inventoryView: 'inventoryLink' }[name];
+  for (const a of document.querySelectorAll('nav a')) {
+    if (a.id === active) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+  document.title = $(name).querySelector('h1').textContent + ' · 自由翱翔';
 }
 async function api(path, data) {
-  const response = await fetch(path, { credentials: 'same-origin', cache: 'no-store', ...(data ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {}) });
-  const body = await response.json();
-  if (!response.ok) { const error = new Error(body.error || '请求失败'); error.status = response.status; throw error; }
+  const r = await fetch(path, {
+    credentials: 'same-origin',
+    cache: 'no-store',
+    ...(data
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
+      : {}),
+  });
+  const body = await r.json();
+  if (!r.ok) throw Object.assign(new Error(body.error || '请求失败'), { status: r.status });
   return body;
 }
-function linkRow(label, path, { sensitive = true, copyLabel = '复制链接' } = {}) {
-  const box = document.createElement('div'), title = document.createElement('h3'), row = document.createElement('div');
-  title.textContent = label; row.className = 'link-row';
-  const input = document.createElement('input'), button = document.createElement('button');
-  input.readOnly = true; input.type = sensitive ? 'password' : 'text'; input.value = new URL(path, location.origin).href; input.setAttribute('aria-label', label + (sensitive ? '专属链接' : '链接'));
-  button.type = 'button'; button.textContent = copyLabel;
-  button.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(input.value); message('链接已复制，可粘贴到客户端。'); }
-    catch { input.type = 'text'; input.select(); message('请复制已选中的链接。'); }
-  });
-  row.append(input, button); box.append(title, row); return box;
-}
-function importActions(entry) {
-  const actions = document.createElement('div');
-  actions.className = 'import-actions';
-  const name = entry.kind === 'tx-direct' ? '公共直出' : entry.id.toUpperCase();
-  for (const [client, label, path, scheme] of [
-    ['clash', '导入 Clash', entry.clash, 'clash://install-config'],
-    ['v2rayng', '导入 v2rayNG', entry.v2, 'v2rayng://install-config/'],
-    ['shadowrocket', '导入 Shadowrocket', entry.shadowrocket || entry.v2, 'shadowrocket://add/sub://'],
-  ]) {
-    const link = document.createElement('a');
-    const subscription = new URL(path, location.origin).href;
-    link.className = 'client-import ' + client;
-    // Shadowrocket uses a Base64 remote subscription, not a one-off node import.
-    // Other clients need the whole personal URL encoded in a single URL parameter.
-    link.href = client === 'shadowrocket'
-      ? scheme + btoa(subscription) + '?remark=' + encodeURIComponent(name)
-      : scheme + '?url=' + encodeURIComponent(subscription);
-    link.rel = 'noopener noreferrer';
-    link.referrerPolicy = 'no-referrer';
-    link.textContent = label;
-    link.setAttribute('aria-label', name + '：' + label);
-    actions.append(link);
+function usageBox(usage = {}, kind, detail = false) {
+  usage = usage || {};
+  const shared = kind === 'shared';
+  const box = el('div', 'usage');
+  const key = el('div', 'usage-key', shared ? '公共套餐' : '个人流量');
+  key.prepend(icon(shared ? 'globe' : 'gauge'));
+  const value = el('div', 'amount', formatTraffic(usage.used_bytes));
+  if (usage.quota_bytes != null) value.append(el('span', '', formatTraffic(usage.quota_bytes)));
+  box.append(key, value);
+  if (usage.quota_bytes > 0 && usage.used_bytes != null) {
+    const p = el('progress');
+    p.max = usage.quota_bytes;
+    p.value = usage.used_bytes;
+    p.setAttribute('aria-label', key.textContent + '已用');
+    box.append(p);
   }
-  return actions;
-}
-function usageSummary(usage, direct) {
-  const box = document.createElement('div'); box.className = 'usage-summary';
-  const label = document.createElement('p'), value = document.createElement('p'), status = document.createElement('span');
-  const provider = direct && usage?.source === 'kiwivm';
-  const account = usage?.source === 'account';
-  label.className = 'hint'; label.textContent = account ? '个人总流量 · ISP + 公共直出' : provider ? '公共套餐流量 · KiwiVM' : direct ? '公共流量 · 整机共用' : '个人流量';
-  value.className = 'usage-value';
-  const limit = usage?.quota_bytes == null ? '—' : (usage.quota_bytes / GIB).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
-  const known = usage?.used_bytes !== null && usage?.used_bytes !== undefined;
-  const bytes = usage?.used_bytes;
-  const [scale, unit] = bytes >= GIB ? [GIB, 'GB'] : bytes >= MIB ? [MIB, 'MB'] : bytes >= KIB ? [KIB, 'KB'] : [1, 'B'];
-  const used = known ? (bytes / scale).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' ' + unit : '—';
-  value.textContent = used + ' / ' + limit + ' GB';
-  const labels = { initialized: '本月已用', not_connected: '待接入', unavailable: '暂不可用', partial: '部分统计', stale: '待同步', current: '本月已用' };
-  status.textContent = usage?.over_quota ? '已超额' : labels[usage?.status || 'not_connected'];
-  if (provider) status.textContent = usage.status === 'current' ? (usage.over_quota ? '套餐流量已用尽' : '本账期已用') : usage.status === 'stale' ? '上次同步用量 · 待同步' : '等待 KiwiVM 数据';
-  if (account) status.textContent = usage.status === 'current' ? (usage.over_quota ? '个人额度已用尽' : '本账期已用') : usage.status === 'partial' ? '接入后已用 · 历史未补齐' : usage.status === 'stale' ? '待同步' : '等待个人流量数据';
-  status.className = 'usage-status' + (usage?.over_quota ? ' over' : '');
-  box.append(label, value, status);
-  if (provider) {
-    const remaining = document.createElement('p'), reset = document.createElement('p'), updated = document.createElement('p');
-    remaining.className = 'usage-remaining';
-    remaining.textContent = usage.remaining_bytes == null ? '剩余额度待同步' : '剩余 ' + (usage.remaining_bytes / GIB).toLocaleString('zh-CN', { maximumFractionDigits: 2 }) + ' GB';
-    reset.className = updated.className = 'usage-status';
-    const date = seconds => new Date(seconds * 1000).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false });
-    reset.textContent = usage.reset_at ? '下次重置：' + date(usage.reset_at) + '（北京时间）' : '重置时间待同步';
-    if (usage.reset_at && usage.reset_at <= Date.now() / 1000) reset.textContent = '已到重置时间，等待 KiwiVM 确认新账期';
-    updated.textContent = usage.observed_at ? '同步于 ' + date(usage.observed_at) + '（北京时间）' : '用量、额度和账期均以 KiwiVM 为准';
-    box.append(remaining, reset, updated);
+  const notes = [];
+  if (usage.over_quota) {
+    box.classList.add('over');
+    notes.push('额度已用尽');
   }
-  if (account) {
-    for (const text of [
-      '上传 ' + formatTraffic(usage.upload_bytes) + ' · 下载 ' + formatTraffic(usage.download_bytes),
-      usage.remaining_bytes == null ? '完整剩余额度暂不可确定' : '个人剩余额度 ' + formatTraffic(usage.remaining_bytes),
-      '下次重置：' + localDate(usage.reset_at) + '（北京时间）',
-      '统计起点：' + localDate(usage.started_at) + '（北京时间）',
-      '同步于 ' + localDate(usage.observed_at) + '（北京时间）',
-    ]) { const p = document.createElement('p'); p.className = 'usage-status'; p.textContent = text; box.append(p); }
+  if (usage.status === 'partial') notes.push('接入后统计，历史未补齐');
+  if (usage.status === 'stale') notes.push('待同步');
+  if (usage.remaining_bytes != null) notes.push('剩余 ' + formatTraffic(usage.remaining_bytes));
+  if (usage.reset_at)
+    notes.push(usage.reset_at * 1000 <= Date.now() ? '等待新账期' : '重置于 ' + localDate(usage.reset_at));
+  if (!notes.length)
+    notes.push(usage.used_bytes == null ? '等待用量数据' : shared ? '所有账号共享' : '个人 ISP 与公共直出');
+  box.append(el('p', 'hint', notes.join('，')));
+  if (detail) {
+    if (!shared)
+      box.append(
+        el(
+          'p',
+          'hint',
+          '上传 ' +
+            formatTraffic(usage.upload_bytes) +
+            '，下载 ' +
+            formatTraffic(usage.download_bytes) +
+            '，统计起点 ' +
+            localDate(usage.started_at),
+        ),
+      );
+    box.append(
+      el(
+        'p',
+        'hint',
+        (shared && usage.source === 'kiwivm' ? 'KiwiVM 账单，' : '') +
+          '最近同步 ' +
+          localDate(usage.observed_at) +
+          '（北京时间）',
+      ),
+    );
   }
   return box;
 }
-function compactUsage(usage, shared) {
-  const box = document.createElement('div'), label = document.createElement('p'), value = document.createElement('p'), note = document.createElement('p');
-  box.className = 'usage-summary'; label.className = 'hint'; value.className = 'usage-value'; note.className = 'usage-status';
-  label.textContent = shared ? '大家合计已用' : '我已用';
-  value.textContent = formatTraffic(usage?.used_bytes) + (shared ? ' / ' + formatTraffic(usage?.quota_bytes) : '');
-  if (shared) {
-    note.textContent = usage?.remaining_bytes == null ? '公共剩余额度待同步' : '公共剩余 ' + formatTraffic(usage.remaining_bytes);
-    if (usage?.status === 'stale') note.textContent += ' · 待同步';
-  } else {
-    note.textContent = usage?.status === 'partial' ? '接入后统计' : usage?.status === 'stale' ? '待同步' : usage?.used_bytes == null ? '等待用量数据' : 'ISP + 公共直出';
-    if (usage?.status === 'partial') note.title = '历史未补齐；统计起点：' + localDate(usage.started_at) + '（北京时间）';
+const modes = [
+  ['', '原订阅', '沿用原有分流规则'],
+  ['travel', '旅行', 'AI 走洛杉矶，其他公网流量走东京'],
+  ['us', '美国直连', '所有公网流量直连'],
+  ['us-ai', '美国仅 AI', 'AI 走洛杉矶，其他公网流量直连'],
+];
+const clients = { clash: 'Clash', v2: 'v2rayNG', shadowrocket: 'Shadowrocket' };
+function subscription(entry) {
+  const direct = entry.kind === 'tx-direct',
+    name = direct ? '公共直出' : entry.id.toUpperCase();
+  $('lineKind').textContent = direct ? '公共线路' : '个人 ISP';
+  $('lineTitle').textContent = name;
+  $('lineAddress').textContent = entry.host || '';
+  const paths = { clash: entry.clash, v2: entry.v2, shadowrocket: entry.shadowrocket || entry.v2 };
+  if (!paths[client]) client = Object.keys(paths).find((k) => paths[k]);
+  const choices = entry.travel && client === 'clash' && !direct;
+  $('clients').replaceChildren();
+  for (const [key, label] of Object.entries(clients)) {
+    if (!paths[key]) continue;
+    const b = button(label, () => {
+      client = key;
+      subscription(entry);
+    });
+    b.setAttribute('aria-pressed', key === client);
+    $('clients').append(b);
   }
-  box.append(label, value, note); return box;
-}
-function clearAdmin() {
-  for (const id of ['accountOverview', 'adminAccountDetail', 'adminSharedUsage']) $(id).replaceChildren();
-  $('adminAccountDetail').hidden = true;
-  const all = document.createElement('option'); all.value = ''; all.textContent = '全部账号'; $('adminAccount').replaceChildren(all);
-}
-function clearSession() {
-  sessionRevision++; currentUser = null; clearAdmin();
-  for (const id of ['entries', 'personalUsage', 'sharedUsage']) $(id).replaceChildren();
-  $('adminLink').hidden = $('inventoryLink').hidden = true;
-  window.egressInventory.clear();
-  history.replaceState(null, '', location.pathname + location.search); view('loginView');
-}
-function accountOverview(overview) {
-  const box = $('accountOverview'); box.replaceChildren(); box.hidden = !overview;
-  if (!overview) return;
-  const heading = document.createElement('h2'); heading.textContent = '各账号总流量 · ISP + 公共直出'; box.append(heading);
-  const table = document.createElement('table'), head = document.createElement('thead'), header = document.createElement('tr'), body = document.createElement('tbody');
-  for (const text of ['账号', '上传', '下载', '合计', '统计状态', '最近同步']) { const th = document.createElement('th'); th.textContent = text; header.append(th); }
-  head.append(header); table.append(head, body);
-  for (const { username, usage } of overview.accounts) {
-    const row = document.createElement('tr');
-    for (const text of [username.toUpperCase(), formatTraffic(usage.upload_bytes), formatTraffic(usage.download_bytes), formatTraffic(usage.used_bytes),
-      usage.status === 'current' ? '本账期' : usage.status === 'partial' ? '历史未补齐' : usage.status === 'stale' ? '待同步' : '待接入', localDate(usage.observed_at)]) {
-      const td = document.createElement('td'); td.textContent = text; row.append(td);
+  $('modes').replaceChildren();
+  if (choices) {
+    for (const [key, title, description] of modes) {
+      const b = button(
+        '',
+        () => {
+          mode = key;
+          subscription(entry);
+        },
+        'mode',
+      );
+      b.setAttribute('aria-pressed', mode === key);
+      b.append(el('strong', '', title), el('span', '', description), icon('check'));
+      $('modes').append(b);
     }
-    body.append(row);
+  } else {
+    $('modes').append(
+      el(
+        'p',
+        'hint',
+        client === 'v2'
+          ? '适用于 v2rayN 和 Android 版 v2rayNG。'
+          : direct
+            ? '这条线路适合视频和下载。'
+            : '使用原订阅。旅行和美国分流模式可在 Clash 中选择。',
+      ),
+    );
   }
-  const wrapper = document.createElement('div'); wrapper.className = 'usage-table'; wrapper.append(table); box.append(wrapper);
-  const legacy = document.createElement('p'); legacy.className = 'hint';
-  legacy.textContent = '旧节点未归属流量（接入后）：' + formatTraffic(overview.legacy?.used_bytes) + '。旧共享凭据无法识别使用人，请各客户端更新订阅。';
-  const note = document.createElement('p'); note.className = 'hint';
-  note.textContent = '个人统计上传＋下载业务流量，每笔只计一次。KiwiVM 整机账单还包含两段转发、协议及系统流量；历史未归属部分不分摊到个人。';
-  box.append(legacy, note);
+  const url = new URL(paths[client], location.origin);
+  if (choices && mode) url.searchParams.set('mode', mode);
+  const link = el('a', 'button primary', '导入 ' + clients[client]);
+  link.prepend(icon('download'));
+  link.rel = 'noopener noreferrer';
+  link.referrerPolicy = 'no-referrer';
+  const suffix = choices && mode ? '&name=' + encodeURIComponent(name + ' · ' + mode) : '';
+  link.href =
+    client === 'shadowrocket'
+      ? 'shadowrocket://add/sub://' + btoa(url.href) + '?remark=' + encodeURIComponent(name)
+      : (client === 'clash' ? 'clash://install-config' : 'v2rayng://install-config/') +
+        '?url=' +
+        encodeURIComponent(url.href) +
+        suffix;
+  $('importActions').replaceChildren(
+    link,
+    button('复制链接', (event) => copy(url.href, '订阅链接', event.currentTarget), '', 'copy'),
+  );
+  const extra = $('extraLinks');
+  extra.replaceChildren();
+  for (const [path, title] of [
+    [entry.extension, '复制 Clash Verge 全局扩展'],
+    [entry.shadowrocket_module, '复制 Telegram 分流模块'],
+  ]) {
+    if (path)
+      extra.append(
+        button(
+          title,
+          (event) => copy(new URL(path, location.origin).href, '链接', event.currentTarget),
+          'text-btn',
+        ),
+      );
+  }
+}
+function renderHome(data) {
+  $('personalUsage').replaceChildren(usageBox(data.usage?.personal, 'personal'));
+  $('sharedUsage').replaceChildren(usageBox(data.usage?.shared, 'shared'));
+  $('quotaAlert').hidden = !data.usage?.shared?.over_quota;
+  const entries = data.entries;
+  $('billingCycle').textContent = [
+    data.usage?.shared?.source === 'kiwivm'
+      ? '公共套餐由全部账号共享，账期以 KiwiVM 为准。'
+      : '公共额度由全部账号共享。',
+    entries.some((e) => e.travel) ? '东京流量暂未计入用量。' : '',
+    '时间均为北京时间。',
+  ].join('');
+  $('entries').replaceChildren();
+  $('linesHeading').replaceChildren(
+    data.is_admin ? '全部线路' : '可用线路',
+    el('span', 'count', entries.length),
+  );
+  $('subscription').hidden = !entries.length;
+  if (!entries.length) {
+    $('entries').append(el('p', 'hint', '暂无可用线路，请联系管理员分配。'));
+    return;
+  }
+  const initial =
+    entries.find((e) => e.id === lineId) || entries.find((e) => e.id === data.username) || entries[0];
+  function select(entry) {
+    lineId = entry.id;
+    for (const b of $('entries').children) b.setAttribute('aria-pressed', b.dataset.line === lineId);
+    subscription(entry);
+  }
+  for (const entry of entries) {
+    const direct = entry.kind === 'tx-direct';
+    const b = button('', () => select(entry), 'line');
+    const title = el('div');
+    title.append(
+      el('strong', '', direct ? '公共直出' : entry.id.toUpperCase()),
+      el('small', '', direct ? '视频和下载' : entry.id === data.username ? '我的 ISP' : '个人 ISP'),
+    );
+    b.dataset.line = entry.id;
+    b.append(direct ? icon('globe') : initials(entry.id), title, icon('right'));
+    $('entries').append(b);
+  }
+  select(initial);
+}
+function adminOverview(data) {
+  const box = $('accountOverview');
+  box.replaceChildren(el('h2', 'table-title', '账号用量'));
+  const table = el('table'),
+    head = table.createTHead().insertRow(),
+    body = table.createTBody();
+  const keys = ['账号', '上传', '下载', '合计', '统计状态', '最近同步'];
+  for (const text of keys) head.append(el('th', '', text));
+  for (const { username, usage: u } of data.accounts) {
+    const tr = body.insertRow();
+    const status =
+      { current: '本账期', partial: '历史未补齐', stale: '待同步', initialized: '本月已用' }[u.status] ||
+      '待接入';
+    const owner = cell(tr, keys[0]);
+    const user = el('span', 'identity');
+    user.append(initials(username), username.toUpperCase());
+    owner.append(user);
+    [u.upload_bytes, u.download_bytes, u.used_bytes].forEach((v, i) => cell(tr, keys[i + 1], formatTraffic(v)));
+    cell(tr, keys[4]).append(
+      el(
+        'span',
+        'badge ' + (u.over_quota ? 'bad' : u.status === 'current' ? 'good' : ''),
+        u.over_quota ? '已超额' : status,
+      ),
+    );
+    cell(tr, keys[5], localDate(u.observed_at));
+  }
+  const notes = el('div', 'table-notes');
+  notes.append(
+    el('p', 'hint', '旧节点未归属流量 ' + formatTraffic(data.legacy?.used_bytes) + '，未分摊到个人。'),
+    el(
+      'p',
+      'hint',
+      '个人流量合计 ISP 和公共直出的上传与下载。整机账单还包含转发、协议和系统流量。时间均为北京时间。',
+    ),
+  );
+  box.append(table, notes);
 }
 async function loadAdmin() {
-  if (!currentUser?.is_admin) throw new Error('仅管理员可查询账号流量');
-  const selected = $('adminAccount').value, revision = sessionRevision, username = currentUser.username;
-  try {
-    const data = await api('/api/admin/usage' + (selected ? '?account=' + encodeURIComponent(selected) : ''));
-    if (revision !== sessionRevision || currentUser?.username !== username || location.hash !== '#admin') return;
-    const options = ['', ...data.account_names].map(name => {
-      const option = document.createElement('option'); option.value = name; option.textContent = name ? name.toUpperCase() : '全部账号'; return option;
-    });
-    $('adminAccount').replaceChildren(...options); $('adminAccount').value = selected;
-    accountOverview(data);
-    $('adminSharedUsage').replaceChildren(usageSummary(data.shared, true));
-    $('adminAccountDetail').hidden = !selected;
-    $('adminAccountDetail').replaceChildren(...(selected && data.accounts[0] ? [usageSummary(data.accounts[0].usage, false)] : []));
-    view('adminView');
-  } catch (error) {
-    if (error.status === 401) clearSession();
-    else if (error.status === 403) {
-      clearAdmin(); window.egressInventory.clear();
-      if (currentUser) currentUser.is_admin = false;
-      $('adminLink').hidden = $('inventoryLink').hidden = true;
-      history.replaceState(null, '', location.pathname + location.search); view('accountView');
-    }
-    throw error;
-  }
+  const selected = $('adminAccount').value,
+    revision = sessionRevision,
+    id = ++requestId;
+  if (!currentUser?.is_admin) return;
+  const data = await api('/api/admin/usage' + (selected ? '?account=' + encodeURIComponent(selected) : ''));
+  if (revision !== sessionRevision || id !== requestId || location.hash !== '#admin') return;
+  $('adminAccount').replaceChildren(
+    new Option('全部账号', ''),
+    ...data.account_names.map((n) => new Option(n.toUpperCase(), n)),
+  );
+  $('adminAccount').value = selected;
+  adminOverview(data);
+  $('adminSharedUsage').replaceChildren(usageBox(data.shared, 'shared', true));
+  $('adminAccountDetail').hidden = !selected;
+  $('adminAccountDetail').replaceChildren(
+    ...(selected && data.accounts[0] ? [usageBox(data.accounts[0].usage, 'personal', true)] : []),
+  );
+  view('adminView');
+}
+function clearAdmin() {
+  for (const k of ['accountOverview', 'adminAccountDetail', 'adminSharedUsage']) $(k).replaceChildren();
+  $('adminAccount').replaceChildren(new Option('全部账号', ''));
+  $('adminLink').hidden = $('inventoryLink').hidden = true;
+  window.egressInventory.clear();
+}
+function clearSession() {
+  sessionRevision++;
+  requestId++;
+  currentUser = null;
+  $('profileMenu').removeAttribute('aria-label');
+  lineId = '';
+  client = 'clash';
+  mode = '';
+  clearAdmin();
+  for (const k of [
+    'entries',
+    'personalUsage',
+    'sharedUsage',
+    'importActions',
+    'modes',
+    'clients',
+    'extraLinks',
+    'accountName',
+    'avatar',
+    'lineTitle',
+    'lineAddress',
+  ])
+    $(k).replaceChildren();
+  for (const f of document.forms) f.reset();
+  for (const modal of document.querySelectorAll('dialog[open]')) modal.close();
+  history.replaceState(null, '', location.pathname + location.search);
+  view('loginView');
 }
 async function load() {
-  const revision = sessionRevision;
+  const id = ++requestId;
   const data = await api('/api/me');
-  if (revision !== sessionRevision) return;
-  if (!data.is_admin || currentUser?.username !== data.username) { clearAdmin(); window.egressInventory.clear(); }
+  if (id !== requestId) return;
+  if (currentUser?.username !== data.username || !data.is_admin) clearAdmin();
   currentUser = { username: data.username, is_admin: data.is_admin };
   $('accountName').textContent = data.username.toUpperCase();
-  $('linesHeading').textContent = data.is_admin ? '全部线路' : '我的线路';
+  $('profileMenu').setAttribute('aria-label', data.username.toUpperCase() + ' 的账号菜单');
+  $('avatar').textContent = data.username.slice(0, 2).toUpperCase();
   $('adminLink').hidden = !data.is_admin || !data.usage?.account_mode;
   $('inventoryLink').hidden = !data.is_admin;
-  if (location.hash === '#inventory' && data.is_admin) { view('inventoryView'); await window.egressInventory.load(); return; }
-  if (location.hash === '#inventory') { history.replaceState(null, '', location.pathname + location.search); message('没有出口 IP 台账访问权限', true); }
-  $('personalUsage').replaceChildren(compactUsage(data.usage?.personal, false));
-  $('sharedUsage').replaceChildren(compactUsage(data.usage?.shared, true));
-  $('entries').replaceChildren(...data.entries.map(entry => {
-    const card = document.createElement('article'); card.className = 'panel';
-    const head = document.createElement('div'), title = document.createElement('h2'), expiry = document.createElement('span'), address = document.createElement('p');
-    const direct = entry.kind === 'tx-direct';
-    head.className = 'entry-header'; title.textContent = direct ? '公共直出' : entry.id.toUpperCase();
-    expiry.textContent = direct ? '视频 · 下载' : '个人 ISP';
-    address.className = 'address'; address.textContent = entry.host || '';
-    head.append(title, expiry); card.append(head);
-    if (data.usage?.account_mode) { const hint = document.createElement('p'); hint.className = 'hint'; hint.textContent = entry.travel ? '洛杉矶流量计入个人用量，东京流量暂未计入。' : '使用此节点的流量统一计入你的个人总量。'; card.append(hint); }
-    card.append(importActions(entry));
-    const links = document.createElement('details'), summary = document.createElement('summary');
-    summary.textContent = '链接与模块'; links.className = 'subscription-details';
-    links.append(summary, address, linkRow('Clash', entry.clash), linkRow('v2rayN / v2rayNG / Shadowrocket', entry.v2));
-    if (entry.travel) {
-      const travelLinks = document.createElement('details');
-      const info = document.createElement('summary');
-      info.textContent = '旅行与美国模式';
-      travelLinks.className = 'subscription-details';
-      travelLinks.append(info);
-      for (const [mode, label] of [['travel','旅行 · AI 走洛杉矶，其他走东京'],['us','美国 · 公网直连'],['us-ai','美国 · 仅 AI 走洛杉矶']]) {
-        const url = new URL(entry.clash, location.origin);
-        url.searchParams.set('mode',mode);
-        const item=linkRow(label,url.pathname+url.search);
-        const install=document.createElement('a');
-        install.href='clash://install-config?url='+encodeURIComponent(url.href)+'&name='+encodeURIComponent(entry.id.toUpperCase()+' · '+mode);
-        install.rel='noopener noreferrer';
-        install.referrerPolicy='no-referrer';
-        install.className='client-import clash mode-install';
-        install.textContent='导入 Clash';
-        install.setAttribute('aria-label',entry.id.toUpperCase()+' '+label+' 导入 Clash');
-        item.querySelector('.link-row').prepend(install);
-        travelLinks.append(item);
-      }
-      card.append(travelLinks);
-    }
-    if (entry.extension) links.append(linkRow('Clash Verge 全局扩展', entry.extension));
-    if (entry.shadowrocket_module) {
-      const module = linkRow('Telegram 分流模块（可选）', entry.shadowrocket_module, { sensitive: false, copyLabel: '复制模块' });
-      const help = document.createElement('p');
-      help.className = 'hint';
-      help.textContent = 'Shadowrocket“配置 → 模块”中添加。Telegram 已能正常走代理时可不加。';
-      module.append(help); links.append(module);
-    }
-    card.append(links);
-    return card;
-  }));
-  $('quotaAlert').hidden = !data.usage?.shared?.over_quota;
-  $('quotaAlert').textContent = data.usage?.shared?.over_quota ? '公共套餐流量已用尽，供应商可能暂停服务。' : '';
-  $('billingCycle').textContent = data.usage?.shared?.source === 'kiwivm'
-    ? '公共套餐全员共用，用量与账期以 KiwiVM 为准。' : '公共额度全员共用。';
-  if (location.hash === '#admin' && data.is_admin && data.usage?.account_mode) { await loadAdmin(); return; }
-  if (location.hash === '#admin') { history.replaceState(null, '', location.pathname + location.search); message('没有流量后台访问权限', true); }
+  if (location.hash === '#inventory' && data.is_admin) {
+    view('inventoryView');
+    await window.egressInventory.load();
+    return;
+  }
+  if (location.hash === '#admin' && data.is_admin && data.usage?.account_mode) return loadAdmin();
+  if (location.hash === '#settings') {
+    view('settingsView');
+    return;
+  }
+  if (['#inventory', '#admin'].includes(location.hash)) {
+    history.replaceState(null, '', location.pathname + location.search);
+    message('没有该页面的访问权限', true);
+  }
+  renderHome(data);
   view('accountView');
 }
-async function action(button, task) {
-  button.disabled = true; message();
-  try { await task(); } catch (error) { message(error.message, true); } finally { button.disabled = false; }
+function loadError(err) {
+  if (err.status === 401) return currentUser ? clearSession() : view('loginView');
+  if (err.status === 403) clearAdmin();
+  if (!currentUser) view('loginView');
+  else if (!$('loading').hidden || err.status === 403) {
+    history.replaceState(null, '', location.pathname + location.search);
+    load().catch(() => view('loginView'));
+  }
+  message(err.message || '加载失败，请重试', true);
 }
-function loadError(error) {
-  if (error.status === 401) { clearSession(); return; }
-  if (['#admin', '#inventory'].includes(location.hash)) history.replaceState(null, '', location.pathname + location.search);
-  view(currentUser ? 'accountView' : 'loginView'); message(error.message, true);
+async function action(control, task) {
+  control.disabled = true;
+  message();
+  try {
+    await task();
+  } catch (e) {
+    if (e.status === 401 && currentUser && control.form !== $('passwordForm')) clearSession();
+    if (e.status === 403 && currentUser) loadError(e);
+    else message(e.message, true);
+  } finally {
+    control.disabled = false;
+  }
 }
+function menu(open) {
+  $('userMenu').hidden = !open;
+  $('profileMenu').setAttribute('aria-expanded', open);
+}
+$('profileMenu').onclick = () => menu($('userMenu').hidden);
+document.addEventListener('click', (event) => {
+  if (!event.target.closest('#profileMenu')) menu(false);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') menu(false);
+});
+$('help').onclick = () => $('helpDialog').showModal();
+$('helpDialog').querySelector('[data-close]').onclick = () => $('helpDialog').close();
 for (const id of ['loginForm', 'activateForm', 'passwordForm']) {
-  $(id).addEventListener('submit', event => {
-    event.preventDefault(); const form = event.currentTarget, data = Object.fromEntries(new FormData(form));
-    action(form.querySelector('button'), async () => {
+  $(id).addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget,
+      data = Object.fromEntries(new FormData(form));
+    action(form.querySelector('[type=submit]'), async () => {
       if (id === 'activateForm') {
-        if (data.password !== data.confirmation) throw new Error('两次输入的密码不一致');
-        await api('/api/activate', { password: data.password, invite }); invite = null;
+        if (data.password !== data.confirmation) throw Error('两次输入的密码不一致');
+        await api('/api/activate', { password: data.password, invite });
+        invite = null;
       } else if (id === 'loginForm') await api('/api/login', data);
-      else { await api('/api/password', data); form.reset(); clearSession(); message('密码已修改，请重新登录。'); return; }
-      form.reset(); await load(); window.scrollTo({ top: 0 });
+      else {
+        await api('/api/password', data);
+        clearSession();
+        message('密码已修改，请重新登录');
+        return;
+      }
+      form.reset();
+      await load();
+      window.scrollTo(0, 0);
     });
   });
 }
-$('logout').addEventListener('click', event => action(event.currentTarget, async () => { await api('/api/logout', {}); clearSession(); }));
-$('refreshUsage').addEventListener('click', event => action(event.currentTarget, load));
-$('refreshAdmin').addEventListener('click', event => action(event.currentTarget, loadAdmin));
-$('adminAccount').addEventListener('change', event => action(event.currentTarget, loadAdmin));
-$('backToAccount').addEventListener('click', () => { location.hash = ''; });
-window.addEventListener('hashchange', () => { message(); load().catch(loadError); });
-$('rotate').addEventListener('click', event => action(event.currentTarget, async () => { await api('/api/rotate-token', {}); await load(); message('链接已重置。请在所有客户端中替换订阅链接。'); }));
-if (invite) view('activateView');
-else load().catch(loadError);
+$('logout').onclick = (e) =>
+  action(e.currentTarget, async () => {
+    await api('/api/logout', {});
+    clearSession();
+  });
+$('refreshUsage').onclick = (e) => action(e.currentTarget, load);
+$('adminAccount').onchange = (e) => action(e.currentTarget, loadAdmin);
+$('refreshAdmin').onclick = (e) => action(e.currentTarget, loadAdmin);
+$('rotate').onclick = (e) => {
+  if (!window.confirm('重置后所有旧链接会立即失效。确认重置并在所有设备上重新导入吗？')) return;
+  action(e.currentTarget, async () => {
+    await api('/api/rotate-token', {});
+    await load();
+    message('已重置，请在各设备重新导入订阅。');
+  });
+};
+window.addEventListener('hashchange', (event) => {
+  if (!window.egressInventory.canLeave()) {
+    history.replaceState(null, '', event.oldURL);
+    return;
+  }
+  $('passwordForm').reset();
+  window.egressInventory.clear();
+  message();
+  window.scrollTo(0, 0);
+  load().catch(loadError);
+});
+document.addEventListener('DOMContentLoaded', () => {
+  if (invite) view('activateView');
+  else load().catch(loadError);
+});
