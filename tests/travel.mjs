@@ -128,12 +128,18 @@ function route(host) {
         type==='DOMAIN-REGEX'&&new RegExp(value).test(host)) return target;
   }
 }
-// All Google service domains stay in the US-only Google group, including YouTube before generic media.
+// Google's own service domains stay in the US-only Google group.
 for (const host of ['google.com','www.google.com','mail.google.com','accounts.google.com','www.googleapis.com','daily-cloudcode-pa.googleapis.com',
-  'fonts.gstatic.com','www.googleusercontent.com','youtube.com','www.youtube.com','m.youtube.com','youtu.be','i.ytimg.com',
-  'rr1.googlevideo.com','youtubei.googleapis.com','youtube-nocookie.com']){
+  'fonts.gstatic.com','www.googleusercontent.com']){
   assert.equal(route(host),'🌐 谷歌服务',host);
   assert.deepEqual([...new Set(leaves(route(host)))],['b','a'],host);
+}
+// YouTube belongs to foreign media and uses its Japanese default, never the Google US group.
+for (const host of ['youtube.com','www.youtube.com','m.youtube.com','youtube-nocookie.com','youtu.be','i.ytimg.com',
+  'rr1.googlevideo.com','youtubei.googleapis.com']){
+  assert.equal(route(host),'🌍 国外媒体',host);
+  assert.equal(gs[route(host)].proxies[0],jp,host);
+  assert.notEqual(route(host),'🌐 谷歌服务',host);
 }
 for (const host of ['netflix.com','www.netflix.com','open.spotify.com','www.tiktok.com','www.twitch.tv','www.primevideo.com'])
   assert.equal(route(host),'🌍 国外媒体',host);
@@ -176,7 +182,7 @@ order('IP-CIDR,192.0.2.0/24,REJECT,no-resolve','DOMAIN-SUFFIX,deepseek.com,DIREC
   'RULE-SET,loyalsoldier-private,DIRECT','RULE-SET,loyalsoldier-lancidr,DIRECT','GEOIP,LAN,DIRECT',
   'RULE-SET,ai-process,🤖 AI 服务','RULE-SET,ai-process,REJECT','DOMAIN,captive.apple.com,DIRECT','DOMAIN-SUFFIX,probes.example,DIRECT','RULE-SET,travel-infra',
   'RULE-SET,loyalsoldier-reject','DOMAIN-SUFFIX,ms,','RULE-SET,travel-cn,','RULE-SET,travel-cn-ip,DIRECT,no-resolve','RULE-SET,meta-github','RULE-SET,meta-microsoft',
-  'DOMAIN-SUFFIX,google.com,🌐 谷歌服务','DOMAIN-SUFFIX,youtube.com,🌐 谷歌服务','RULE-SET,meta-google','DOMAIN-SUFFIX,netflix.com,🌍 国外媒体','RULE-SET,meta-category-media',
+  'DOMAIN-SUFFIX,youtube.com,🌍 国外媒体','RULE-SET,meta-category-media','DOMAIN-SUFFIX,google.com,🌐 谷歌服务','RULE-SET,meta-google',
   'RULE-SET,loyalsoldier-proxy','MATCH,');
 assert.equal(d['rule-providers']['meta-telegram-ip'].behavior,'ipcidr');
 assert.equal(d['rule-providers']['travel-cn'].behavior,'domain');

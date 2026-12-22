@@ -53,19 +53,20 @@ const usDomainPattern = String.raw`(^|\.)spacex`;
 // AliDNS and DNSPod by address, so they need no bootstrap lookup.
 const mainlandDNS = ['https://223.5.5.5/dns-query#DIRECT','https://1.12.12.12/dns-query#DIRECT'];
 
-// Specific services precede their parent lists (GitHub in Microsoft). Google precedes media so
-// Google-owned YouTube traffic reaches the US-only Google group before generic media rules.
+// Specific services precede their parent lists (GitHub in Microsoft, YouTube in Google).
+// YouTube belongs to foreign media (Tokyo by default), not the US-only Google group. Keep its
+// explicit domains and the media lists ahead of meta-google so Google's list cannot capture them.
 // Common suffixes also work during a cold start with no downloaded media rules yet.
-const googleDomains = ['google.com','googleapis.com','gstatic.com','googleusercontent.com',
-  'youtube.com','youtube-nocookie.com','youtu.be','ytimg.com','googlevideo.com','youtubei.googleapis.com'];
+const googleDomains = ['google.com','googleapis.com','gstatic.com','googleusercontent.com'];
+const youtubeDomains = ['youtube.com','youtube-nocookie.com','youtu.be','ytimg.com','googlevideo.com','youtubei.googleapis.com'];
 const services = [
   [telegram, ['telegram'], ['telegram.org','telegram.me','t.me','telegram-cdn.org']],
   ['💻 GitHub', ['github'], ['github.com','githubusercontent.com','githubassets.com','ghcr.io']],
   [apple, ['apple'], ['apple.com','icloud.com','apple-dns.net']],
   ['Ⓜ️ 微软服务', ['microsoft'], ['microsoft.com','microsoftonline.com','live.com','office.com','bing.com']],
-  ['🌐 谷歌服务', ['google'], googleDomains],
   ['🌍 国外媒体', ['category-entertainment','category-media'],
-    ['netflix.com','nflxvideo.net','disneyplus.com','spotify.com','twitch.tv','tiktok.com','primevideo.com']]
+    [...youtubeDomains,'netflix.com','nflxvideo.net','disneyplus.com','spotify.com','twitch.tv','tiktok.com','primevideo.com']],
+  ['🌐 谷歌服务', ['google'], googleDomains]
 ];
 
 function auto(name, proxies) {
