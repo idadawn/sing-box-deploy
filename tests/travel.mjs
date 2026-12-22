@@ -66,6 +66,12 @@ for(const path of [
   'codex','Codex (Aperitif)','Codex (Aperitif Renderer)','codex-code-mode-host','ChatGPT',
   'claude','claude.exe','Claude Code','Claude Helper (Renderer)','Cursor','Cursor Helper (Plugin)',
   'cursor-agent','Cursor.exe','Gemini','gemini-cli','gemini-node',
+  'Claude','Claude Helper','Claude Helper (Renderer)','Claude Helper (GPU)','Claude Helper (Plugin)','claude',
+  '/Applications/Claude.app/Contents/MacOS/Claude',
+  '/Applications/Claude.app/Contents/Frameworks/Claude Helper (GPU).app/Contents/MacOS/Claude Helper (GPU)',
+  '/Applications/Claude.app/Contents/Frameworks/Claude Helper (Plugin).app/Contents/MacOS/Claude Helper (Plugin)',
+  '/Applications/Claude.app/Contents/Helpers/chrome-native-host',
+  '/opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe',
   'language_server','language_server.exe','Antigravity','Antigravity.exe','Antigravity Helper','Antigravity Helper (Renderer)',
   '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
   '/Applications/Antigravity.app/Contents/Resources/bin/language_server',
@@ -77,10 +83,21 @@ for(const path of [
 for(const path of ['node','node.exe','python3','zsh','Chrome','Terminal','agent','curl','CursorUIViewService',
   '/opt/other/Cursor.app.backup/Contents/MacOS/node','/tmp/claude-utils','/tmp/not-codex','codex-other',
   'language_server_old','language_server-helper','my-language_server',
-  'AntigravityHelper','Antigravity Helper Old','my-antigravity'])
+  'AntigravityHelper','Antigravity Helper Old','my-antigravity',
+  'Claude Helper Old','claude-helper','claude-extra','not-claude'])
   assert.ok(!processMatches(path),path);
 for (const domain of ['+.claude.ai','+.new-assistant.example','+.chatgptusercontent.com','+.huggingface.co'])
   assert.ok(d['rule-providers']['travel-base'].payload.includes(domain),'embedded copy '+domain);
+for (const domain of ['+.ingest.us.sentry.io','+.ingest.sentry.io','+.api.datadoghq.com','+.http-intake.logs.us5.datadoghq.com','+.browser-intake-datadoghq.com','+.mcp.amplitude.com'])
+  assert.ok(d['rule-providers']['travel-base'].payload.includes(domain),'telemetry payload '+domain);
+const aiPayload=d['rule-providers']['travel-base'].payload.map(x=>x.toLowerCase());
+function aiDomain(host){
+  host=host.toLowerCase();
+  return aiPayload.some(p=>p.startsWith('+.')?(host===p.slice(2)||host.endsWith('.'+p.slice(2))):p===host);
+}
+for (const host of ['o207216.ingest.us.sentry.io','o999999.ingest.us.sentry.io','foo.bar.ingest.us.sentry.io','o207216.ingest.sentry.io','new-host.ingest.sentry.io','api.datadoghq.com','http-intake.logs.us5.datadoghq.com','browser-intake-datadoghq.com','mcp.amplitude.com']) assert.ok(aiDomain(host),'AI telemetry US '+host);
+for (const host of ['notingest.us.sentry.io','fakeingest.us.sentry.io','api.datadoghq.com.example','mcp.amplitude.com.example','not-anthropic.com'])
+  assert.ok(!aiDomain(host),'telemetry boundary '+host);
 assert.equal(d['rule-providers']['travel-ai'].interval,86400);
 const gs=Object.fromEntries(d['proxy-groups'].map(g=>[g.name,g]));
 const jp='♻️ 自动选择 · 东京', us='♻️ 自动选择 · 美国';

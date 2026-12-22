@@ -15,7 +15,10 @@ export const ai = [
   "+.tavily.com", "+.exa.ai", "+.chatgptusercontent.com", "+.openai-cdn.com",
   "+.waa-pa.clients6.google.com", "+.ai.google.com", "+.hf.co", "+.hf.space",
   "+.huggingface.co", "+.huggingfaceusercontent.com", "+.copilot-telemetry.githubusercontent.com",
-  "+.copilot-telemetry-service.githubusercontent.com", "+.notebooklm.google.com"
+  "+.copilot-telemetry-service.githubusercontent.com", "+.notebooklm.google.com",
+  // AI client telemetry: Sentry envelopes, Datadog logs/API and Amplitude MCP stats.
+  "+.ingest.us.sentry.io", "+.ingest.sentry.io", "+.api.datadoghq.com",
+  "+.http-intake.logs.us5.datadoghq.com", "+.browser-intake-datadoghq.com", "+.mcp.amplitude.com"
 ];
 
 // Mainland AI that goes out directly. The daily upstream lists and cached client copies
@@ -63,7 +66,8 @@ export const aiProcesses = [
   String.raw`PROCESS-NAME-REGEX,(?i)^(codex|codex-cli|codex-app-server|codex-code-mode-host|chatgpt|claude|claude[ -]code|cursor|cursor-agent|cursoragent|gemini|gemini-cli|gemini-node|language_server|antigravity)(\.exe)?$`,
   String.raw`PROCESS-NAME-REGEX,(?i)^(codex|claude|cursor|gemini|chatgpt|antigravity) helper( \([^)]+\))?(\.exe)?$`,
   String.raw`PROCESS-NAME-REGEX,(?i)^codex \(aperitif( renderer)?\)$`,
-  String.raw`PROCESS-PATH-REGEX,(?i)^.*/(codex|claude|cursor|gemini|antigravity)\.app/Contents/(MacOS|Frameworks|Resources)/.+$`,
+  String.raw`PROCESS-PATH-REGEX,(?i)^.*/(codex|claude|cursor|gemini|antigravity)\.app/Contents/(MacOS|Frameworks|Resources|Helpers)/.+$`,
+  String.raw`PROCESS-PATH-REGEX,^.*/node_modules/@anthropic-ai/claude-code/.+$`,
   String.raw`PROCESS-PATH-REGEX,^.+/\.local/share/claude/versions/[0-9][0-9.]*$`,
   String.raw`PROCESS-PATH-REGEX,^.+/\.local/share/cursor-agent/versions/[^/]+/(node|cursor-agent|agent)$`,
 ];
