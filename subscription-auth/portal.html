@@ -3,107 +3,292 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <title>自由翱翔 · 个人办公空间</title>
-  <meta name="description" content="自由翱翔，为个人办公提供专属线路管理与客户端快捷导入。">
+  <title>自由翱翔</title>
+  <meta name="description" content="管理个人线路、订阅和流量。">
   <link rel="stylesheet" href="/portal.css">
   <link rel="stylesheet" href="/inventory.css">
-  <script src="/inventory.js" defer></script>
   <script src="/portal.js" defer></script>
+  <script src="/inventory.js" defer></script>
 </head>
 <body>
-  <main>
-    <header><a class="brand" href="/">自由翱翔<span>个人办公空间</span></a><span id="pageBadge" class="badge">个人空间</span></header>
-    <p id="message" role="status" aria-live="polite"></p>
-    <section id="loginView" class="login panel" hidden>
-      <h1>登录</h1>
-      <form id="loginForm">
-        <label>账号<input name="username" autocomplete="username" required maxlength="32" autocapitalize="none" spellcheck="false"></label>
-        <label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
-        <button class="primary" type="submit">登录</button>
-      </form>
-      <p class="hint">请使用分配给你的账号登录。</p>
-    </section>
-    <section id="activateView" class="login panel" hidden>
-      <h1>设置登录密码</h1>
-      <form id="activateForm">
-        <label>新密码<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
-        <label>确认密码<input name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
-        <p class="hint">至少 12 位，建议使用密码管理器生成。</p>
-        <button class="primary" type="submit">设置密码并进入</button>
-      </form>
-    </section>
-    <section id="accountView" hidden>
-      <div class="heading"><div><p class="eyebrow" id="accountName"></p><h1 id="linesHeading">我的线路</h1></div><div class="account-actions"><a id="inventoryLink" class="admin-link" href="#inventory" hidden>出口 IP 台账</a><a id="adminLink" class="admin-link" href="#admin" hidden>流量后台</a><button id="refreshUsage" class="quiet">刷新用量</button><button id="logout" class="quiet">退出登录</button></div></div>
-      <p id="quotaAlert" class="quota-alert" role="status" hidden></p>
-      <div class="home-usage"><section id="personalUsage" class="panel"></section><section id="sharedUsage" class="panel"></section></div>
-      <div id="entries" class="entries"></div>
-      <p id="billingCycle" class="hint billing-cycle"></p>
-      <details class="usage-help"><summary>使用帮助</summary><p class="hint">v2rayNG 用于 Android，Shadowrocket 用于 iPhone / iPad。未唤起时，可复制链接手动添加。导入后在客户端更新订阅，退出网页登录不影响更新。</p></details>
-      <section class="panel settings"><h2>账号</h2>
-        <details><summary>修改登录密码</summary><form id="passwordForm" class="password-form">
-          <label>原密码<input name="currentPassword" type="password" autocomplete="current-password" required maxlength="128"></label>
-          <label>新密码<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
-          <button type="submit">保存新密码</button><p class="hint">保存后所有网页会话退出，订阅链接保持不变。</p>
-        </form></details>
-        <details><summary>重置专属订阅链接</summary><p class="muted">重置后旧链接立即失效。你需要在所有客户端中替换订阅链接。</p><button id="rotate" class="danger">确认重置链接</button></details>
-      </section>
-    </section>
-    <section id="adminView" hidden>
-      <div class="heading"><div><p class="eyebrow">管理员</p><h1>流量后台</h1></div><div class="account-actions"><button id="backToAccount" class="quiet">返回个人页</button><button id="refreshAdmin" class="quiet">刷新后台</button></div></div>
-      <div class="admin-controls"><label for="adminAccount">查询账号<select id="adminAccount"><option value="">全部账号</option></select></label></div>
-      <section id="adminAccountDetail" class="panel account-total" hidden></section>
-      <section id="accountOverview" class="panel account-overview"></section>
-      <section id="adminSharedUsage" class="panel"></section>
-    </section>
-    <section id="inventoryView" hidden>
-      <div class="heading">
-        <div><p class="eyebrow">管理员</p><h1>出口 IP 台账</h1></div>
-        <div class="account-actions"><a class="admin-link" href="#">返回线路</a><button id="inventoryReload" class="quiet" type="button">重新读取</button></div>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="mark" viewBox="0 0 40 40">
+        <path fill="#2857ed" d="M1 14 39 2 26 38 17 24 32 9 13 21Z"/>
+        <path fill="#81acff" d="M13 21 32 9 17 24 15 34Z"/>
+        <path fill="#193697" d="m17 24 4 6-6 4Z"/>
+      </symbol>
+      <pattern id="atlasGrid" width="36" height="36" patternUnits="userSpaceOnUse"><path fill="none" stroke="#cbdff8" d="M36 0H0V36"/></pattern>
+      <linearGradient id="sea" x1="0" y1="0" x2=".3" y2="1"><stop stop-color="#f1f8ff"/><stop offset="1" stop-color="#d7eaff"/></linearGradient>
+      <symbol id="atlas" viewBox="0 0 660 390">
+        <rect width="660" height="390" fill="url(#sea)"/>
+        <g fill="#c0d8f6" stroke="#afcdf3" stroke-width="1">
+          <path d="M0 0h320l-8 20-25 14-27 5-52 28-6 23-13 17-4 17-11-19 12-30 10-10-35-5-56 25-8 32-20 13-2 24-25 23-1 28-13 6-4-14-7-15-14 20 3 23-14 10Z"/>
+          <path d="m101 116 7 13-11 11 5 10-6 12-4-26Zm9 42 17 17 14-1-13 10-12-3-10 7-6-10 6-2Z"/>
+          <path d="m109 192 7 17-4 17-13 5-2 18-7-3-3-10-24 1-15 12 5-14 21-8 19-3 3-8 9-8ZM52 249l14-3 6-6-6 12-9 3Zm-13-7 11 7-6 13-6 4-2-10Z"/>
+          <path d="M660 0H346l9 11 34 7-18 18 14 6 22-9-45 37 39-9 43-25 31 11 16 15 15 4 21 24 13-2 2 20 14 7 11 19-6 16 7 14 11-13 1 23-6 24-9 21 7 20 9 11 4 14 10 11 13 4 9 16 7 30 25 27-8-25-13-20 8-2 10 17 14 10Z"/>
+          <path d="m328 83 14-12-4 9-10 6Zm-16 4 5-2 8 3-10 2-4-1Zm-55-5 9-2-5 6ZM148 174l10-10-3 7Zm405-31 8 15-9-4Zm-12-19 9 10-9-4ZM370 318l6 2-5 3Zm11 6 8 3-7 1Zm13 6 7 4-3 5-8-7Z"/>
+        </g>
+        <rect width="660" height="390" fill="url(#atlasGrid)" opacity=".58"/>
+        <path d="M98 229Q315 8 596 279" stroke="#4877ed" stroke-width="2.2" fill="none" stroke-dasharray="6 6"/>
+        <g fill="#2456e7" stroke="#fff" stroke-width="3"><circle cx="98" cy="229" r="7"/><circle cx="596" cy="279" r="7"/></g>
+        <g fill="#193f7a" font-family="system-ui,sans-serif" font-size="17" font-weight="600"><text x="108" y="254">东京</text><text x="522" y="299">洛杉矶</text></g>
+        <g transform="translate(274 56) rotate(35 65 65)">
+          <path d="M2 51 128 5 88 132 55 83Z" fill="#6798e8" opacity=".18" transform="translate(7 13)"/>
+          <path d="M2 51 128 5 88 132 55 83Z" fill="#fff" stroke="#b3cef8"/>
+          <path d="M2 51 128 5 43 74Z" fill="#4378fa"/>
+          <path d="M43 74 128 5 55 83 48 116Z" fill="#aacbff"/>
+          <path d="M55 83 71 107 48 116Z" fill="#2851ae"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+  <div id="message" role="status" aria-live="polite"></div>
+  <div id="loading" class="splash"><svg aria-hidden="true"><use href="#mark"/></svg>自由翱翔</div>
+  <div id="authShell" hidden>
+    <div class="auth-layout">
+      <div class="auth-art" aria-hidden="true">
+        <div class="brand"><svg><use href="#mark"/></svg>自由翱翔</div>
+        <svg class="atlas" viewBox="0 0 660 390"><use href="#atlas"/></svg>
+        <div class="art-caption"><span>东京</span><i></i><span>跨太平洋线路</span><i></i><span>洛杉矶</span></div>
       </div>
-      <p id="inventoryStatus" class="inventory-status" role="status" aria-live="polite"></p>
-      <section class="panel route-center" id="routeCenter" hidden>
-        <div class="inventory-toolbar"><h2>应用到洛杉矶线路</h2><button type="button" id="routeRefresh">刷新状态</button></div>
-        <p class="hint">先保存下方台账，再选用一个出口。所有使用这条线路的人都会切换。东京和内网不受影响。</p>
-        <div class="route-fields">
-          <label>个人线路<select id="routeLine"></select></label>
-          <label>已保存的出口<select id="routeTarget"></select></label>
-          <label id="routeTLS" hidden>证书域名（可选）<input id="routeName" autocomplete="off" placeholder="证书签给域名时填写"></label>
-          <button type="button" class="primary" id="routePublish">检测并应用</button>
+      <div class="auth-forms">
+        <section id="loginView" hidden>
+          <h1>登录</h1>
+          <p class="sub">管理你的线路、订阅和流量</p>
+          <form id="loginForm">
+            <label>账号<input name="username" autocomplete="username" required maxlength="32" autocapitalize="none" spellcheck="false" placeholder="输入账号"></label>
+            <label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="输入密码"></label>
+            <button class="primary" type="submit">登录<span data-icon="arrow"></span></button>
+          </form>
+          <p class="hint">首次使用，请打开管理员发送的邀请链接。</p>
+        </section>
+        <section id="activateView" hidden>
+          <h1>设置登录密码</h1>
+          <p class="sub">请设置至少 12 位的密码。</p>
+          <form id="activateForm">
+            <label>新密码<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+            <label>确认密码<input name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+            <button class="primary" type="submit">设置密码并进入</button>
+          </form>
+        </section>
+      </div>
+    </div>
+  </div>
+  <div id="workspace" hidden>
+    <header class="topbar">
+      <div class="frame mast">
+        <a class="brand" href="#"><svg aria-hidden="true"><use href="#mark"/></svg>自由翱翔</a>
+        <nav aria-label="工作区">
+          <a href="#" id="homeLink"><span data-icon="network"></span>我的线路</a>
+          <a href="#inventory" id="inventoryLink" hidden><span data-icon="server"></span>出口台账</a>
+          <a href="#admin" id="adminLink" hidden><span data-icon="chart"></span>流量后台</a>
+        </nav>
+        <div class="profile">
+          <button type="button" id="help" class="plain icon-only" aria-label="使用帮助" title="使用帮助" data-icon="help"></button>
+          <button type="button" class="plain" id="profileMenu" aria-expanded="false" aria-controls="userMenu">
+            <span class="avatar" id="avatar"></span><span id="accountName"></span><span data-icon="down"></span>
+          </button>
+          <div id="userMenu" class="popover" hidden>
+            <a href="#settings" id="settingsLink"><span data-icon="settings"></span>账号设置</a>
+            <button id="logout" class="plain"><span data-icon="logout"></span>退出登录</button>
+          </div>
         </div>
-        <div class="route-result" role="status" aria-live="polite" id="routeStatus"></div>
-        <p class="hint">网关每 30 秒读取任务。校验失败保留原配置。成功后服务会重载，已有连接可能短暂重连。HTTP 和 SOCKS5 上游链路本身不加密。</p>
-      </section>
-      <div class="inventory-grid">
-        <section class="panel">
-          <div class="inventory-toolbar">
-            <h2>账号与出口</h2>
-            <div class="inventory-actions"><button id="inventoryAdd" type="button">添加账号</button><button id="inventorySave" class="primary" type="button">保存台账</button></div>
-          </div>
-          <div id="inventoryRows" class="inventory-cards"></div>
-        </section>
-        <section class="panel inventory-migration">
-          <h2>迁移与备份</h2>
-          <button id="inventoryExport" type="button">导出可编辑 JSON（不含密码）</button>
-          <details>
-            <summary>含密码的加密备份</summary>
-            <label>备份口令<input id="inventoryBackupPassphrase" type="password" autocomplete="new-password" minlength="12" maxlength="128"></label>
-            <button id="inventoryBackup" type="button">导出加密备份</button>
-          </details>
-          <label>配置文件<input id="inventoryFile" type="file" accept=".json,application/json"></label>
-          <label>备份口令（加密文件填写）<input id="inventoryImportPassphrase" type="password" autocomplete="off" maxlength="128"></label>
-          <label>导入方式<select id="inventoryMode"><option value="merge">合并账号和 IP</option><option value="replace">用文件替换整份台账</option></select></label>
-          <button id="inventoryPreview" type="button">预览变更</button>
-          <div id="inventoryPlan" hidden>
-            <p id="inventoryPlanSummary"></p>
-            <ul id="inventoryDiff" class="inventory-diff"></ul>
-            <button id="inventoryApply" class="primary" type="button">应用这次迁移</button>
-          </div>
-        </section>
       </div>
-    </section>
-    <footer>自由翱翔 · 专注个人办公</footer>
-  </main>
+    </header>
+    <main class="frame">
+      <section id="accountView" hidden>
+        <div class="heading">
+          <h1>我的线路</h1>
+          <button id="refreshUsage"><span data-icon="refresh"></span>刷新用量</button>
+        </div>
+        <p id="quotaAlert" class="alert" hidden>公共套餐流量已用尽，供应商可能暂停服务。</p>
+        <div class="usage-strip surface"><div id="personalUsage"></div><div id="sharedUsage"></div></div>
+        <div class="line-workspace">
+          <section class="surface lines">
+            <h2 id="linesHeading">可用线路</h2>
+            <div id="entries"></div>
+          </section>
+          <section class="surface" id="subscription">
+            <div id="lineHeader">
+              <div><div id="lineKind"></div><h2 id="lineTitle"></h2><p id="lineAddress"></p></div>
+              <svg viewBox="0 0 660 390" aria-hidden="true"><use href="#atlas"/></svg>
+            </div>
+            <div class="line-content">
+              <div id="clients" class="switch" role="group" aria-label="选择客户端"></div>
+              <div id="modes" role="group" aria-label="分流模式"></div>
+              <div id="importActions" class="actions"></div>
+              <div id="extraLinks"></div>
+            </div>
+          </section>
+        </div>
+        <p id="billingCycle" class="hint"></p>
+      </section>
+      <section id="adminView" hidden>
+        <div class="heading">
+          <h1>流量后台</h1>
+          <div class="actions">
+            <select id="adminAccount" aria-label="查询账号"><option value="">全部账号</option></select>
+            <button id="refreshAdmin"><span data-icon="refresh"></span>刷新</button>
+          </div>
+        </div>
+        <div id="adminUsage" class="usage-strip surface">
+          <div id="adminSharedUsage"></div><div id="adminAccountDetail" hidden></div>
+        </div>
+        <section class="surface" id="accountOverview"></section>
+      </section>
+      <section id="settingsView" hidden>
+        <div class="heading"><h1>账号设置</h1><a class="button" href="#">返回线路</a></div>
+        <div class="settings-grid">
+          <section class="surface box">
+            <h2>修改登录密码</h2>
+            <p class="hint">保存后所有网页会话将退出，订阅链接保持不变。</p>
+            <form id="passwordForm">
+              <label>原密码<input name="currentPassword" type="password" autocomplete="current-password" required maxlength="128"></label>
+              <label>新密码<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="至少 12 位" required></label>
+              <button type="submit" class="primary">保存新密码</button>
+            </form>
+          </section>
+          <section class="surface box">
+            <h2>重置专属订阅链接</h2>
+            <p class="hint">所有旧链接将立即失效。请在每台设备上重新导入新链接。</p>
+            <button id="rotate" class="danger">重置链接</button>
+          </section>
+        </div>
+      </section>
+      <section id="inventoryView" hidden>
+        <div class="heading">
+          <div><h1>出口 IP 台账</h1><p class="sub" id="inventoryStats"></p></div>
+          <div class="actions">
+            <button id="inventoryReload" data-icon="refresh" class="icon-only" title="刷新台账和线路" aria-label="刷新台账和线路"></button>
+            <button id="migrationOpen"><span data-icon="archive"></span>导入与备份</button>
+            <button class="primary" id="inventoryAdd" disabled><span data-icon="plus"></span>添加出口</button>
+          </div>
+        </div>
+        <p id="inventoryStatus" role="status" hidden></p>
+        <section class="surface ledger">
+          <div class="tools">
+            <div class="tabs">
+              <button type="button" class="plain" id="listTab" aria-pressed="true">出口列表<span id="inventoryCount"></span></button>
+              <button type="button" class="plain" id="routeTab" aria-pressed="false" hidden>线路状态<span id="waiting" hidden></span></button>
+            </div>
+            <div class="filters" id="filters">
+              <label class="search" data-icon="search"><input id="inventorySearch" type="search" placeholder="账号、IP、用户名" aria-label="搜索账号、IP、用户名" autocomplete="off"></label>
+              <select id="inventoryFilter" aria-label="筛选协议">
+                <option value="">全部协议</option><option value="socks5">SOCKS5</option><option value="http">HTTP</option>
+                <option value="https">HTTPS</option><option value="none">未配置</option>
+              </select>
+            </div>
+            <button type="button" id="routeRefresh" hidden><span data-icon="refresh"></span>刷新状态</button>
+          </div>
+          <div id="listPane">
+            <table class="records">
+              <thead><tr><th>账号</th><th>出口 IP</th><th>协议与端口</th><th>用户名</th><th>操作</th></tr></thead>
+              <tbody id="inventoryRows"></tbody>
+            </table>
+            <div class="empty" id="empty" hidden></div>
+            <div class="list-footer">
+              <span id="rowCount"></span>
+              <div class="pager" id="pager" hidden>
+                <button type="button" id="prev" data-icon="left" class="icon-only" aria-label="上一页"></button>
+                <span id="pageNo"></span>
+                <button type="button" id="next" data-icon="right" class="icon-only" aria-label="下一页"></button>
+              </div>
+            </div>
+          </div>
+          <div id="routePane" hidden>
+            <table class="routes"><thead><tr><th>个人线路</th><th>当前出口</th><th>最近任务</th><th>状态</th><th>更新时间</th></tr></thead>
+              <tbody id="routeRows"></tbody>
+            </table>
+            <p class="hint">在出口列表中选择「应用」可切换洛杉矶线路。网关每 30 秒读取一次任务。</p>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="helpDialog" aria-labelledby="helpTitle">
+    <div class="modal-head"><h2 id="helpTitle">使用帮助</h2><button class="plain icon-only" type="button" data-close data-icon="close" aria-label="关闭"></button></div>
+    <div class="modal-body guide">
+      <h3>导入订阅</h3>
+      <p>选择个人线路和客户端，点击导入。若未唤起客户端，复制链接到客户端的订阅页。退出网页登录不会影响订阅更新。</p>
+      <h3>出行时切换模式</h3>
+      <p>在 Clash 里使用规则模式。旅行时，AI 走洛杉矶，其他公网流量走东京。在美国可选公网直连或仅代理 AI。内网继续使用原 WireGuard。</p>
+      <h3>保护专属链接</h3>
+      <p>订阅链接包含个人凭据，请勿分享。如有泄露，可在账号设置里重置链接。</p>
+    </div>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editorTitle">
+    <form id="endpointForm" autocomplete="off">
+      <div class="modal-head"><h2 id="editorTitle">添加出口</h2><button class="plain icon-only" type="button" data-close data-icon="close" aria-label="关闭"></button></div>
+      <div class="modal-body">
+        <div id="accountPick">
+          <div class="label-wrap"><label for="owner">所属账号</label><button class="text-btn" type="button" id="newOwner">新建账号</button></div>
+          <select id="owner"></select>
+        </div>
+        <div id="ownerFields" hidden>
+          <div class="fields">
+            <label>账号标识<input id="accountId" maxlength="32" autocapitalize="none" spellcheck="false" placeholder="字母、数字、下划线或短横线"></label>
+            <label>显示名称<input id="accountLabel" maxlength="64" placeholder="可选"></label>
+          </div>
+          <label>账号备注<input id="accountNote" maxlength="240" placeholder="可选，适用于该账号的所有 IP"></label>
+        </div>
+        <div id="endpointFields">
+          <label>出口 IP<input id="ip" autocomplete="off" autocapitalize="none" placeholder="IPv4 或 IPv6 地址" spellcheck="false" maxlength="45" required></label>
+          <div class="label-wrap"><span>代理协议</span><span class="hint">可多选</span></div>
+          <div class="protocol-pick" id="protocolPick"></div>
+          <div id="protocolFields"></div>
+          <p id="ipOnly" class="hint" hidden>仅保存 IP。添加协议和端口后才能应用到线路。</p>
+        </div>
+        <p class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="removeRecord" class="danger plain" hidden>删除出口</button>
+        <button type="button" data-close>取消</button><button type="submit" id="inventorySave" class="primary">保存出口</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="routeDialog" aria-labelledby="routeTitle">
+    <form id="routeForm">
+      <div class="modal-head"><h2 id="routeTitle">应用到洛杉矶线路</h2><button class="plain icon-only" type="button" data-close data-icon="close" aria-label="关闭"></button></div>
+      <div class="modal-body">
+        <div id="routeAddress"></div>
+        <div class="fields">
+          <label>个人线路<select id="routeLine" required></select></label>
+          <label>协议与端口<select id="routeTarget" required></select></label>
+        </div>
+        <label id="routeTLS" hidden>证书域名<input id="routeName" maxlength="240" autocomplete="off" placeholder="证书签给域名时填写"></label>
+        <p id="routeStatus" class="hint" role="status"></p>
+        <p id="routeNotice" class="notice"></p>
+        <p class="form-error" role="alert" hidden></p>
+      </div>
+      <div class="modal-actions"><button type="button" data-close>取消</button><button class="primary" id="routePublish" type="submit">检测并应用</button></div>
+    </form>
+  </dialog>
+  <dialog id="migration" aria-labelledby="migrationTitle">
+    <div class="modal-head"><h2 id="migrationTitle">导入与备份</h2><button class="plain icon-only" type="button" data-close data-icon="close" aria-label="关闭"></button></div>
+    <div class="modal-body">
+      <h3>导出台账</h3>
+      <button id="inventoryExport" type="button"><span data-icon="download"></span>导出 JSON（不含密码）</button>
+      <details>
+        <summary>含密码的加密备份</summary>
+        <label>备份口令<input id="inventoryBackupPassphrase" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="至少 12 位"></label>
+        <button id="inventoryBackup" type="button">导出加密备份</button>
+      </details>
+      <h3>导入台账</h3>
+      <label>配置文件<input id="inventoryFile" type="file" accept=".json,application/json"></label>
+      <label>备份口令<input id="inventoryImportPassphrase" type="password" autocomplete="off" maxlength="128" placeholder="仅加密备份需要填写"></label>
+      <label>导入方式<select id="inventoryMode"><option value="merge">合并账号和 IP</option><option value="replace">用文件替换整份台账</option></select></label>
+      <button id="inventoryPreview" type="button">预览变更</button>
+      <div id="inventoryPlan" hidden>
+        <p id="inventoryPlanSummary"></p>
+        <ul id="inventoryDiff"></ul>
+        <button id="inventoryApply" class="primary" type="button">确认导入</button>
+      </div>
+      <p class="form-error" role="alert" hidden></p>
+    </div>
+  </dialog>
 </body>
 </html>

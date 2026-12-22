@@ -46,7 +46,22 @@ try {
     body: JSON.stringify(value),
   });
   assert.equal((await request(inventoryPath)).status, 401);
-  assert.equal((await request('/inventory.js')).status, 200);
+  // Every script hook must exist in the delivered portal, including controls inside dialogs.
+  const home = await (await request('/')).text();
+  const ids = [...home.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+  assert.equal(new Set(ids).size, ids.length, 'Portal IDs must be unique');
+  for (const name of ['portal.js', 'inventory.js', 'portal.css', 'inventory.css']) {
+    assert.ok(home.includes('"/' + name + '"'), 'Missing portal asset ' + name);
+    const asset = await request('/' + name);
+    assert.equal(asset.status, 200, name);
+    const code = await asset.text();
+    assert.equal(code, readFileSync(resolve('subscription-auth', name), 'utf8'), name);
+    if (name.endsWith('.js')) {
+      for (const [, id] of code.matchAll(/\$\(['"]([\w-]+)['"]\)/g)) {
+        assert.ok(ids.includes(id), name + ' references missing #' + id);
+      }
+    }
+  }
   const empty = await (await request(inventoryPath, firstCookie)).json();
   assert.deepEqual(empty, { version: 2, revision: 0, entries: [], updated_at: null, updated_by: null });
   const originalInventory = { version: 1, revision: 0, entries: [
@@ -151,6 +166,10 @@ try {
     if (username === 'dawn') assert.equal((await request(inventoryPath + '?token=' + tokens[username])).status, 401);
     if (username === 'zw') {
       assert.equal((await request(inventoryPath, cookie)).status, 403);
+      assert.equal((await fetch(origin + inventoryPath, {
+        method: 'PUT', headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ version: 2, revision: 0, entries: [] }),
+      })).status, 403, 'Only admins may save inventory from the editor');
       assert.equal((await request(inventoryPath, cookie, { version: 1, mode: 'replace', entries: [] })).status, 403);
     }
     const repeated = await (await request('/api/me', cookie)).json();
