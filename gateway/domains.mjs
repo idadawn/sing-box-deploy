@@ -22,6 +22,37 @@ export const ai = [
 // still contain DeepSeek, so these need rules ahead of the AI rule sets.
 export const mainlandAI = ["deepseek.com", "deepseek.ai", "deepseeksvc.com", "dashscope.aliyuncs.com"];
 
+// Apple notarization: submission API, S3 upload endpoints and the stapler ticket lookup.
+// https://developer.apple.com/documentation/security/customizing-the-notarization-workflow
+export const notarization = [
+  "PROCESS-NAME,notarytool", "PROCESS-NAME,stapler",
+  "DOMAIN-SUFFIX,appstoreconnect.apple.com", "DOMAIN,api.apple-cloudkit.com",
+  "DOMAIN,notary-submissions-prod.s3-accelerate.amazonaws.com", "DOMAIN,notary-submissions-prod.s3.us-west-2.amazonaws.com"
+];
+
+// App downloads, music and video share itunes.apple.com with purchases but would drain the ISP plan.
+export const appleMedia = String.raw`DOMAIN-REGEX,^(iosapps|osxapps|aod(-ssl)?|audio(-ssl)?|streamingaudio|mvod|video-ssl|hls[a-z-]*|np-edge|play-edge)\.itunes\.apple\.com$`;
+
+// US payments and the Apple storefront (sign-in, purchases, subscriptions, gift cards).
+// Merchant sites are not listed; their checkout frames and card verification are.
+export const usPayment = [
+  ...["apple.com", "www.apple.com", "redeem.apple.com", "reportaproblem.apple.com",
+    "account.apple.com", "appleid.apple.com", "idmsa.apple.com", "gsa.apple.com",
+    "music.apple.com", "tv.apple.com", "one.apple.com",
+    "pay.google.com", "payments.google.com", "wallet.google.com",
+    "amazon.com", "www.amazon.com", "pay.amazon.com", "payments.amazon.com",
+    "purchase.mp.microsoft.com", "paymentinstruments.mp.microsoft.com", "pmservices.cp.microsoft.com",
+    "checkout.shopify.com", "pay.shopify.com"].map(d=>"DOMAIN,"+d),
+  ...["store.apple.com", "apps.apple.com", "itunes.apple.com",
+    "paypal.com", "paypalobjects.com", "paypal.me", "paypal-gifts.com", "venmo.com",
+    "braintreegateway.com", "braintree-api.com", "braintreepayments.com",
+    "stripe.com", "stripe.network", "stripecdn.com", "link.com", "shop.app", "shopifycs.com",
+    "squareup.com", "squarecdn.com", "square.link", "cash.app", "afterpay.com", "affirm.com",
+    "authorize.net", "cybersource.com", "cardinalcommerce.com", "adyen.com", "checkout.com", "plaid.com",
+    "paddle.com", "lemonsqueezy.com", "fastspring.com", "recurly.com", "chargebee.com", "2checkout.com",
+    "visa.com", "mastercard.com", "americanexpress.com", "aexp-static.com", "discover.com"].map(d=>"DOMAIN-SUFFIX,"+d)
+];
+
 // Clash Verge Rev rotates through these exact hosts for the home IP card.
 export const ipChecks = [
   "api.ip.sb", "ipapi.co", "api.ipapi.is", "ipwho.is", "ip.api.skk.moe", "get.geojs.io"

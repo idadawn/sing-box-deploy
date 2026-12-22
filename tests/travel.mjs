@@ -88,10 +88,34 @@ for (const name of ['🚀 节点选择','🌍 国外媒体','📲 Telegram','�
 }
 assert.equal(gs['🐟 漏网之鱼'].proxies[0],'🚀 节点选择');
 const leaves=name=>gs[name]?gs[name].proxies.flatMap(leaves):[name];
-for (const name of ['🤖 AI 服务','🔎 IP 信息']){
+for (const name of ['🤖 AI 服务','🔎 IP 信息','💳 美国支付']){
   assert.equal(gs[name].proxies[0],us);
   assert.deepEqual([...new Set(leaves(name))],['b','a']);
 }
+// First matching domain rule, as the client evaluates them.
+function route(host) {
+  // Expand only the inline payment list; the downloaded sets are not available here.
+  const rules=d.rules.flatMap(r=>r==='RULE-SET,us-payment,💳 美国支付'?d['rule-providers']['us-payment'].payload.map(p=>p+',💳 美国支付'):[r]);
+  for (const r of rules) {
+    const [type,value,target]=r.split(',');
+    if (type==='DOMAIN'&&host===value || type==='DOMAIN-SUFFIX'&&(host===value||host.endsWith('.'+value)) ||
+        type==='DOMAIN-REGEX'&&new RegExp(value).test(host)) return target;
+  }
+}
+for (const host of ['www.apple.com','secure6.store.apple.com','buy.itunes.apple.com','p25-buy.itunes.apple.com','auth.itunes.apple.com',
+  'apps.apple.com','amp-api.apps.apple.com','account.apple.com','idmsa.apple.com','reportaproblem.apple.com','www.paypal.com',
+  'checkout.stripe.com','m.stripe.network','payments.google.com','www.amazon.com','verify.authorize.net','centinelapi.cardinalcommerce.com'])
+  assert.equal(route(host),'💳 美国支付',host);
+for (const host of ['iosapps.itunes.apple.com','aod-ssl.itunes.apple.com','hls-svod.itunes.apple.com','swcdn.apple.com','developer.apple.com'])
+  assert.equal(route(host),'🍎 苹果服务',host);
+for (const host of ['appstoreconnect.apple.com','api.apple-cloudkit.com','notary-submissions-prod.s3-accelerate.amazonaws.com',
+  'notary-submissions-prod.s3.us-west-2.amazonaws.com','captive.apple.com'])
+  assert.equal(route(host),'DIRECT',host);
+for (const set of ['us-payment','meta-paypal','meta-stripe']) {
+  const i=d.rules.indexOf('RULE-SET,'+set+',💳 美国支付');
+  assert.ok(i>0&&d.rules[i+1]==='RULE-SET,'+set+',REJECT'&&i<d.rules.findIndex(r=>r.startsWith('RULE-SET,loyalsoldier-reject')),set);
+}
+assert.ok(d.rules.indexOf('PROCESS-NAME,notarytool,DIRECT')<d.rules.indexOf('RULE-SET,ai-process,🤖 AI 服务'));
 assert.ok(Object.values(gs).every(g=>g['empty-fallback']==='REJECT'&&!g.proxies.includes('DIRECT')));
 assert.ok(d.dns['nameserver-policy']['rule-set:travel-ai'].every(s=>s.endsWith('#🤖 AI 服务')));
 for(const host of ['api.ip.sb','ipapi.co','api.ipapi.is','ipwho.is','ip.api.skk.moe','get.geojs.io']){

@@ -1,5 +1,5 @@
 import { parse, stringify } from '../cloudflare-pages-sub/node_modules/yaml/browser/index.js';
-import { ai, aiProcesses, categories, infra, ipChecks, mainlandAI } from './domains.mjs';
+import { ai, aiProcesses, appleMedia, categories, infra, ipChecks, mainlandAI, notarization, usPayment } from './domains.mjs';
 
 // The gateway fetches all lists from a single immutable GitHub revision.
 // Validate the entire upload before replacing the last known good D1 row.
@@ -46,7 +46,7 @@ export async function readRules(db) {
 const personal = '🤖 AI 服务', normal = '🚀 节点选择', ipInfo = '🔎 IP 信息';
 const autoUS = '♻️ 自动选择 · 美国', autoJP = '♻️ 自动选择 · 东京';
 const cleanup = '🍃 应用净化', other = '🐟 漏网之鱼';
-const telegram = '📲 Telegram';
+const telegram = '📲 Telegram', apple = '🍎 苹果服务', payment = '💳 美国支付';
 // AliDNS and DNSPod by address, so they need no bootstrap lookup.
 const mainlandDNS = ['https://223.5.5.5/dns-query#DIRECT','https://1.12.12.12/dns-query#DIRECT'];
 
@@ -55,7 +55,7 @@ const mainlandDNS = ['https://223.5.5.5/dns-query#DIRECT','https://1.12.12.12/dn
 const services = [
   [telegram, ['telegram'], ['telegram.org','telegram.me','t.me','telegram-cdn.org']],
   ['💻 GitHub', ['github'], ['github.com','githubusercontent.com','githubassets.com','ghcr.io']],
-  ['🍎 苹果服务', ['apple'], ['apple.com','icloud.com','apple-dns.net']],
+  [apple, ['apple'], ['apple.com','icloud.com','apple-dns.net']],
   ['Ⓜ️ 微软服务', ['microsoft'], ['microsoft.com','microsoftonline.com','live.com','office.com','bing.com']],
   ['🌍 国外媒体', ['category-entertainment','category-media'],
     ['youtube.com','youtube-nocookie.com','youtu.be','ytimg.com','googlevideo.com','youtubei.googleapis.com',
@@ -79,7 +79,7 @@ function groups(la, jp) {
   return [
     select(normal, options), select(personal, locked),
     ...services.map(([name])=>select(name, options)),
-    select(ipInfo, locked), select(cleanup, ['REJECT',autoJP,autoUS]),
+    select(payment, locked), select(ipInfo, locked), select(cleanup, ['REJECT',autoJP,autoUS]),
     select(other, [normal,autoJP,autoUS]), auto(autoUS, us), auto(autoJP, tokyo)
   ];
 }
@@ -120,6 +120,8 @@ export function profile(text, origin, tokyo, snapshot, label) {
     url:origin+'/rules/travel-ai.txt',path:'./ruleset/travel/ai.txt',proxy:autoJP};
   // Keep the last validated daily snapshot in the profile, even on a new device without a cache.
   providers['travel-base']={type:'inline',behavior:'domain',payload:[...new Set([...ai,...snapshot.domains])]};
+  providers['us-payment']={type:'inline',behavior:'classical',payload:usPayment};
+  for (const list of ['paypal','stripe']) providers['meta-'+list]=metaRule(list);
   // Mainland sites must not take an overseas exit. Clash Verge sorts DNS policy keys, so
   // the name must stay after travel-ai and travel-base: some AI domains are in both lists.
   providers['travel-cn']=metaRule('cn');
@@ -142,6 +144,8 @@ export function profile(text, origin, tokyo, snapshot, label) {
   const intranet=/^(IP-CIDR6?,|DOMAIN(-SUFFIX)?,([^,]+\.)?(lan|local|localhost),)/i;
   cfg.rules=[
     ...priority.filter(r=>/,REJECT(,no-resolve)?$/.test(r)),
+    // Ahead of the AI rules: coding agents run notarytool and call these APIs too.
+    ...notarization.map(r=>r+',DIRECT'),
     ...mainlandAI.map(d=>'DOMAIN-SUFFIX,'+d+',DIRECT'),
     ...locked.map(s=>s+','+personal), 'OR,('+locked.map(s=>'('+s+')').join(',')+'),REJECT',
     ...ipChecks.map(host=>'DOMAIN,'+host+','+ipInfo),
@@ -151,7 +155,10 @@ export function profile(text, origin, tokyo, snapshot, label) {
     // A matching app must never fall through to a media or default policy, even for unsupported UDP.
     'RULE-SET,ai-process,'+personal, 'RULE-SET,ai-process,REJECT',
     ...direct.filter(r=>!intranet.test(r)),
-    'RULE-SET,travel-infra,DIRECT','RULE-SET,loyalsoldier-reject,'+cleanup,
+    'RULE-SET,travel-infra,DIRECT',
+    // Ahead of the ad list, which blocks some payment hosts. Like AI, payments never fall through.
+    appleMedia+','+apple, ...['us-payment','meta-paypal','meta-stripe'].flatMap(s=>['RULE-SET,'+s+','+payment,'RULE-SET,'+s+',REJECT']),
+    'RULE-SET,loyalsoldier-reject,'+cleanup,
     // Before the services: their lists also contain mainland domains (Apple, Microsoft, Google).
     // Upstream lists the whole .ms suffix as mainland; it is mostly Microsoft short links.
     'DOMAIN-SUFFIX,ms,Ⓜ️ 微软服务',
