@@ -10,7 +10,8 @@ const source=JSON.stringify({
   mode:'rule',proxies:[{type:'trojan',name:'a'},{type:'hysteria2',name:'b'}],
   dns:{'nameserver-policy': {'+.lan':['system'], 'geosite:cn,private':['obsolete']}},
   'rule-providers':Object.fromEntries(['private','lancidr','reject','proxy'].map(k=>['loyalsoldier-'+k,{proxy:'obsolete'}])),
-  rules:['DOMAIN-SUFFIX,local,DIRECT','IP-CIDR,10.0.0.0/8,DIRECT,no-resolve',
+  rules:['DOMAIN-SUFFIX,local,DIRECT','IP-CIDR,10.0.0.0/8,DIRECT,no-resolve','DOMAIN,captive.apple.com,DIRECT',
+    'IP-CIDR,192.0.2.0/24,REJECT,no-resolve','DOMAIN-SUFFIX,probes.example,DIRECT',
     'DOMAIN-SUFFIX,youtube.com,obsolete','OR,((RULE-SET,travel-base),(RULE-SET,travel-ai)),REJECT',
     'GEOIP,CN,DIRECT','MATCH,obsolete']
 });
@@ -49,6 +50,28 @@ assert.equal(text.includes(tokyo.trojan),true);
 assert.ok(d.rules.includes('IP-CIDR,10.0.0.0/8,DIRECT,no-resolve'));
 assert.equal(d.rules.at(-2),'MATCH,🐟 漏网之鱼');
 assert.ok(d.rules.includes('RULE-SET,travel-ai,🤖 AI 服务'));
+assert.equal(d['find-process-mode'],'always');
+const clientRules=d['rule-providers']['ai-process'];
+assert.equal(clientRules.type,'inline');
+assert.equal(clientRules.behavior,'classical');
+function processMatches(path) {
+  return clientRules.payload.some(rule=>{
+    const [type,pattern]=rule.split(',');
+    assert.ok(['PROCESS-NAME-REGEX','PROCESS-PATH-REGEX'].includes(type));
+    const expression=new RegExp(pattern.replace(/^\(\?i\)/,''),pattern.startsWith('(?i)')?'i':'');
+    return expression.test(type==='PROCESS-NAME-REGEX'?path.split('/').at(-1):path);
+  });
+}
+for(const path of [
+  'codex','Codex (Aperitif)','Codex (Aperitif Renderer)','codex-code-mode-host','ChatGPT',
+  'claude','claude.exe','Claude Code','Claude Helper (Renderer)','Cursor','Cursor Helper (Plugin)',
+  'cursor-agent','Cursor.exe','Gemini','gemini-cli','gemini-node',
+  '/Applications/Cursor.app/Contents/Frameworks/Extension Host',
+  '/home/user/.local/share/claude/versions/2.1.15','/home/user/.local/share/cursor-agent/versions/v3/node'
+]) assert.ok(processMatches(path),path);
+for(const path of ['node','node.exe','python3','zsh','Chrome','Terminal','agent','curl','CursorUIViewService',
+  '/opt/other/Cursor.app.backup/Contents/MacOS/node','/tmp/claude-utils','/tmp/not-codex','codex-other'])
+  assert.ok(!processMatches(path),path);
 for (const domain of ['+.claude.ai','+.new-assistant.example','+.chatgptusercontent.com','+.huggingface.co'])
   assert.ok(d['rule-providers']['travel-base'].payload.includes(domain),'embedded copy '+domain);
 assert.equal(d['rule-providers']['travel-ai'].interval,86400);
@@ -79,7 +102,9 @@ const order=(...keys)=>{
   const indexes=keys.map(key=>d.rules.findIndex(r=>r.startsWith(key)));
   assert.ok(indexes.every((v,i)=>v>=0&&(!i||v>indexes[i-1])),String(indexes));
 };
-order('RULE-SET,travel-base','RULE-SET,travel-ai','OR,','DOMAIN-SUFFIX,local,','RULE-SET,travel-infra',
+order('IP-CIDR,192.0.2.0/24,REJECT,no-resolve','RULE-SET,travel-base','RULE-SET,travel-ai','OR,','DOMAIN-SUFFIX,local,','IP-CIDR,10.0.0.0/8,DIRECT',
+  'RULE-SET,loyalsoldier-private,DIRECT','RULE-SET,loyalsoldier-lancidr,DIRECT','GEOIP,LAN,DIRECT',
+  'RULE-SET,ai-process,🤖 AI 服务','RULE-SET,ai-process,REJECT','DOMAIN,captive.apple.com,DIRECT','DOMAIN-SUFFIX,probes.example,DIRECT','RULE-SET,travel-infra',
   'RULE-SET,loyalsoldier-reject','RULE-SET,meta-github','RULE-SET,meta-microsoft',
   'DOMAIN-SUFFIX,youtube.com,🌍 国外媒体','RULE-SET,meta-google','RULE-SET,loyalsoldier-proxy','MATCH,');
 assert.equal(d['rule-providers']['meta-telegram-ip'].behavior,'ipcidr');

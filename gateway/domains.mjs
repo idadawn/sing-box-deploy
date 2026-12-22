@@ -23,6 +23,16 @@ export const ipChecks = [
   "api.ip.sb", "ipapi.co", "api.ipapi.is", "ipwho.is", "ip.api.skk.moe", "get.geojs.io"
 ];
 
+// Match the socket owner. Shared runtimes, terminals and browsers are not AI identities.
+export const aiProcesses = [
+  String.raw`PROCESS-NAME-REGEX,(?i)^(codex|codex-cli|codex-app-server|codex-code-mode-host|chatgpt|claude|claude[ -]code|cursor|cursor-agent|cursoragent|gemini|gemini-cli|gemini-node)(\.exe)?$`,
+  String.raw`PROCESS-NAME-REGEX,(?i)^(codex|claude|cursor|gemini|chatgpt) helper( \([^)]+\))?(\.exe)?$`,
+  String.raw`PROCESS-NAME-REGEX,(?i)^codex \(aperitif( renderer)?\)$`,
+  String.raw`PROCESS-PATH-REGEX,(?i)^.*/(codex|claude|cursor|gemini)\.app/Contents/(MacOS|Frameworks|Resources)/.+$`,
+  String.raw`PROCESS-PATH-REGEX,^.+/\.local/share/claude/versions/[0-9][0-9.]*$`,
+  String.raw`PROCESS-PATH-REGEX,^.+/\.local/share/cursor-agent/versions/[^/]+/(node|cursor-agent|agent)$`,
+];
+
 export const categories = [
   "anthropic", "openai", "google-gemini", "cursor",
   "windsurf", "perplexity", "xai", "deepseek", "category-ai-!cn"

@@ -27,6 +27,7 @@ jobs:
         run: |
           node tests/travel.mjs
           python3 tests/line-egress.py
+          python3 tests/gemini-node.py
       - name: Verify authentication in Pages and D1 runtime
         run: node tests/auth-runtime.mjs
       - name: Verify per-account credentials and provider billing in Pages runtime
