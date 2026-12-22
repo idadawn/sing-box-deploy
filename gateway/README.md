@@ -5,10 +5,11 @@
 | 流量 | 去向 |
 | --- | --- |
 | AI 域名、AI 应用的公网连接、Clash Verge 首页 IP 查询 | 仅所选个人线路的美国 ISP |
+| Google 服务（搜索、账户、Gmail、DNS、API、YouTube 等） | 仅所选个人线路的美国 ISP |
 | 美国支付（PayPal、Stripe、Google Pay、Amazon、卡组织等），Apple 账户登录、购买、订阅与礼品卡 | 仅所选个人线路的美国 ISP |
 | `spacex` 开头的域名及其子域（如 `spacex.com`、`spacexsi.com`） | 仅所选个人线路的美国 ISP |
 | Apple 公证（notarytool、stapler、App Store Connect） | 直连 |
-| 国外媒体、Telegram、GitHub、其他苹果服务、微软、谷歌 | 默认东京，可分别切换到美国 |
+| 国外媒体（Netflix、Disney+、Spotify、Twitch、TikTok、Prime Video 等）、Telegram、GitHub、其他苹果服务、微软 | 默认东京，可分别切换到美国 |
 | 中国大陆域名和 IP | 直连，由国内 DNS 解析 |
 | 其他公网流量 | 默认东京，未分类流量跟随「节点选择」 |
 | 公司内网 | 由本机已有 WireGuard 路由处理 |
@@ -19,9 +20,11 @@
 
 「美国支付」没有东京和直连选项，美国节点均不可用时支付请求失败。名单在 [domains.mjs](domains.mjs) 的 `usPayment`，另加 MetaCubeX 的 PayPal 和 Stripe 列表，排在广告拦截之前。它覆盖支付接口、收银台和卡验证，商家自己的网站仍按普通规则走。需要整站走美国的商家，把域名加入名单。Apple 的应用下载、音乐和视频走「苹果服务」，避免消耗 ISP 流量。
 
+`🌐 谷歌服务`和 AI、支付一样只含美国选项，没有东京或直连。所有命中 Google 域名规则的流量（`www.google.com`、Gmail、`dns.google`、`googleapis.com`、`googleusercontent.com`、`gstatic.com`、YouTube 等）统一走所选个人线路的美国出口；Google 规则排在通用媒体规则之前，YouTube 不会先被媒体组送往东京。AI 列表中的 Google AI 域名仍由更靠前的 AI 规则送往同一美国 ISP。其他国外媒体仍默认东京。
+
 域名本身或其任一子域标签以 `spacex` 开头时（如 `spacex.com`、`api.spacex.com`、`spacexsi.com`、`www.spacexsi.com`），固定走所选个人线路的美国 ISP（DAWN 账号即 DAWN 美国节点），避开东京共享出口被目标站 Cloudflare 风控拦截；其余流量规则不变。
 
-在 Clash 的「代理」中，带地区名的「自动选择」只在同一地区的 Hysteria2 和 Trojan 之间切换。美国按测速选择，每 5 分钟检查一次，切换容差为 30 毫秒。东京优先用建连更快的 Hysteria2，每 30 秒检查一次，不通时改用 Trojan，恢复后自动切回。也可手动指定协议。美国节点均不可用时，已识别的 AI 请求失败。即使切换其他组，AI 组也没有东京和直连选项。首页 IP 反映这条线路的美国出口，普通网站仍会看到各自分组的实际出口。
+在 Clash 的「代理」中，带地区名的「自动选择」只在同一地区的 Hysteria2 和 Trojan 之间切换。美国按测速选择，每 5 分钟检查一次，切换容差为 30 毫秒。东京优先用建连更快的 Hysteria2，每 30 秒检查一次，不通时改用 Trojan，恢复后自动切回。也可手动指定协议。美国节点均不可用时，已识别的 AI、Google 与支付请求失败。即使切换其他组，AI、Google 与支付组也没有东京和直连选项。首页 IP 反映这条线路的美国出口，普通网站仍会看到各自分组的实际出口。
 
 在规则模式下，Codex、Claude Code、Cursor、Gemini 等应用通过进程名或程序路径匹配。局域网和 WireGuard 例外仍有效。这些应用即便访问普通公网域名也走美国。其他程序访问已识别的 AI 域名仍走美国。进程识别依赖客户端能读取连接所属进程。外部浏览器、通用解释器和独立子进程不继承父应用的分流策略。全局模式、绕过代理或进程与域名均未识别的流量不受此限制。
 
