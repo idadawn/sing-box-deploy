@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { egressInventory } from '../subscription-auth/egress-inventory.mjs';
+import { activeExits, egressInventory } from '../subscription-auth/egress-inventory.mjs';
 
 const schema = readFileSync(new URL('../subscription-auth/schema.sql', import.meta.url), 'utf8');
 const origin = 'https://sub.example';
@@ -83,4 +83,10 @@ clear.entries[0].endpoints[0].protocols.socks5.password = null;
 const {data: cleared} = await request(destination, alternate, 'PUT', clear);
 assert.equal(cleared.entries[0].endpoints[0].protocols.socks5.has_password, false);
 assert.equal(cleared.entries[0].endpoints[0].protocols.https.has_password, true);
+// Failed and pending jobs keep the last exit the gateway confirmed.
+const job = db.prepare('INSERT INTO egress_jobs VALUES (?, 1, \'{}\', ?, \'dawn\', 1, \'\', ?)');
+job.run('new', 'pending', null);
+job.run('kept', 'failed', JSON.stringify({ ip: '192.0.2.7', protocol: 'socks5', port: 1080 }));
+const exits = await activeExits({ prepare: sql => ({ all: async () => ({ results: db.prepare(sql).all() }) }) });
+assert.deepEqual([...exits], [['kept', '192.0.2.7']]);
 console.log('Inventory v1 compatibility, three protocols, masked responses, encrypted storage and password-preserving migration passed.');

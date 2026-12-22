@@ -192,10 +192,12 @@ const env={
   SUB_AUTH_KEY:'test'.repeat(12),SUB_TOKYO_NODES:JSON.stringify({alice:tokyo}),
   SUB_AUTH_DB:{prepare(sql){
     if(sql.includes('travel_meta'))return {first:async()=>record};
+    if(sql.includes('egress_jobs'))return {all:async()=>({results:jobs})};
     return {bind(){return {first:async()=>user}}}}}
 };
+let jobs=[];
 const token=await subscriptionToken(user,env.SUB_AUTH_KEY);
-const entries=[{id:'alice',clash:'/c?isp=alice'},{id:'tx',kind:'tx-direct',clash:'/tx'},{id:'bob',clash:'/c?isp=bob'}];
+const entries=[{id:'alice',host:'192.0.2.1',clash:'/c?isp=alice'},{id:'tx',kind:'tx-direct',clash:'/tx'},{id:'bob',host:'192.0.2.2',clash:'/c?isp=bob'}];
 const smart=overlay({fetch:async req=>{
   const u=new URL(req.url);
   if(u.pathname==='/api/me') return Response.json({username:'alice',entries});
@@ -217,6 +219,13 @@ for(const path of ['/api/me','/subscriptions.json']){
     {...entries[0],routing:'smart'},{...entries[2],routing:'smart'}
   ]);
 }
+// Applied exits replace the address baked into the base worker. Lines the user cannot see stay hidden.
+jobs=[{line:'bob',active:JSON.stringify({ip:'192.0.2.8',protocol:'socks5',port:1080})},{line:'eve',active:JSON.stringify({ip:'192.0.2.9'})}];
+for(const path of ['/api/me','/subscriptions.json']){
+  const result=await (await request(path)).json();
+  assert.deepEqual((Array.isArray(result)?result:result.entries).map(e=>[e.id,e.host]),[['alice','192.0.2.1'],['bob','192.0.2.8']]);
+}
+jobs=[];
 for(const path of ['/tx','/tx-v2'])assert.equal((await request(path)).status,410);
 for(const suffix of ['', '&mode=travel','&mode=us','&mode=us-ai','&mode=smart']){
   const result=await request('/c?isp=bob&token='+token+suffix);
