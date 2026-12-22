@@ -52,6 +52,18 @@ fail=true;
 await assert.rejects(refresh(db,snapshot()));
 assert.equal(record,copy);
 assert.equal((await readRules(db)).headers.get('X-Rule-Revision'),sha);
+// A legacy Pages base may leave the inventory scripts cacheable across upgrades.
+const legacyAssets=overlay({fetch:async req=>new Response(new URL(req.url).pathname,{
+  headers:{'Cache-Control':'public, max-age=14400','ETag':'"legacy"'}
+})});
+for(const name of ['inventory.js','inventory.css']){
+  for(const query of ['', '?v=abc123']){
+    const asset=await legacyAssets.fetch(new Request(portal+'/'+name+query),{});
+    assert.match(asset.headers.get('Cache-Control'),/no-store/);
+    assert.equal(asset.headers.has('ETag'),false);
+    assert.equal(await asset.text(),'/'+name);
+  }
+}
 const api=overlay({fetch:async req=>{
   assert.ok(!new URL(req.url).searchParams.has('mode'));return new Response('',{status:403});
 }});
