@@ -21,7 +21,7 @@
 
 「美国支付」没有东京和直连选项，美国节点均不可用时支付请求失败。名单在 [domains.mjs](domains.mjs) 的 `usPayment`，另加 MetaCubeX 的 PayPal 和 Stripe 列表，排在广告拦截之前。它覆盖支付接口、收银台和卡验证，商家自己的网站仍按普通规则走。需要整站走美国的商家，把域名加入名单。Apple 的应用下载、音乐和视频走「苹果服务」，避免消耗 ISP 流量。
 
-`🌐 谷歌服务`和 AI、支付一样只含美国选项，没有东京或直连。Google 搜索、Gmail、`dns.google`、`googleapis.com`、`googleusercontent.com`、`gstatic.com` 等走所选个人线路的美国出口；AI 列表中的 Google AI 域名仍由更靠前的 AI 规则送往同一美国 ISP。YouTube 不归 `🌐 谷歌服务`：`youtube.com`、`youtu.be`、`ytimg.com`、`googlevideo.com`、`youtube-nocookie.com`、`youtubei.googleapis.com` 等由 `🌍 国外媒体` 默认走东京节点，可在该组手切美国。YouTube 与媒体规则排在 Google 规则之前，避免被 `meta-google` 捕获。
+`🌐 谷歌服务`和 AI、支付一样只含美国选项，没有东京或直连。Google 搜索、Gmail、`dns.google`、`googleapis.com`、`googleusercontent.com`、`gstatic.com` 等走所选个人线路的美国出口；AI 列表中的 Google AI 域名仍由更靠前的 AI 规则送往同一美国 ISP。YouTube 不归 `🌐 谷歌服务`：`youtube.com`、`youtu.be`、`ytimg.com`、`googlevideo.com`、`youtube-nocookie.com`、`youtubei.googleapis.com` 等由 `🌍 国外媒体` 默认走东京节点，可在该组手切美国。YouTube 与媒体规则排在 Google 规则之前，避免被 `meta-google` 捕获。 2026-12-23 的调整原因、实测数据与 Chrome 旧连接处理记录见[验证记录](../docs/verification/2026-12-23-youtube-routing.md)。
 
 域名本身或其任一子域标签以 `spacex` 开头时（如 `spacex.com`、`api.spacex.com`、`spacexsi.com`、`www.spacexsi.com`），固定走所选个人线路的美国 ISP（DAWN 账号即 DAWN 美国节点），避开东京共享出口被目标站 Cloudflare 风控拦截；其余流量规则不变。
 
