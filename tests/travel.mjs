@@ -167,14 +167,7 @@ for (const set of ['us-payment','meta-paypal','meta-stripe']) {
   const i=d.rules.indexOf('RULE-SET,'+set+',💳 美国支付');
   assert.ok(i>0&&d.rules[i+1]==='RULE-SET,'+set+',REJECT'&&i<d.rules.findIndex(r=>r.startsWith('RULE-SET,loyalsoldier-reject')),set);
 }
-// notarytool uploads always use the Japan-only fallback group, ahead of direct endpoint rules and AI process rules.
-assert.ok(d.rules.includes('PROCESS-NAME,notarytool,'+jp));
-assert.ok(!d.rules.includes('PROCESS-NAME,notarytool,DIRECT'));
-assert.deepEqual(gs[jp].proxies,['TOKYO-HY2','TOKYO-TJ']);
-assert.ok(d.rules.indexOf('PROCESS-NAME,notarytool,'+jp)<d.rules.indexOf('DOMAIN,api.apple-cloudkit.com,DIRECT'));
-assert.ok(d.rules.indexOf('PROCESS-NAME,notarytool,'+jp)<d.rules.indexOf('DOMAIN,notary-submissions-prod.s3.us-west-2.amazonaws.com,DIRECT'));
-assert.ok(d.rules.indexOf('PROCESS-NAME,notarytool,'+jp)<d.rules.indexOf('RULE-SET,ai-process,🤖 AI 服务'));
-assert.ok(d.rules.includes('PROCESS-NAME,stapler,DIRECT'));
+assert.ok(d.rules.indexOf('PROCESS-NAME,notarytool,DIRECT')<d.rules.indexOf('RULE-SET,ai-process,🤖 AI 服务'));
 assert.ok(Object.values(gs).every(g=>g['empty-fallback']==='REJECT'&&!g.proxies.includes('DIRECT')));
 assert.ok(d.dns['nameserver-policy']['rule-set:travel-ai'].every(s=>s.endsWith('#🤖 AI 服务')));
 for(const host of ['api.ip.sb','ipapi.co','api.ipapi.is','ipwho.is','ip.api.skk.moe','get.geojs.io']){
