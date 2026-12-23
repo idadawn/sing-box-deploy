@@ -25,10 +25,14 @@ export const ai = [
 // still contain DeepSeek, so these need rules ahead of the AI rule sets.
 export const mainlandAI = ["deepseek.com", "deepseek.ai", "deepseeksvc.com", "dashscope.aliyuncs.com"];
 
-// Apple notarization: submission API, S3 upload endpoints and the stapler ticket lookup.
+// notarytool uploads to Apple's notarization service through the Japan VPS. Its process rule is
+// added before direct and AI rules in travel.mjs so it also applies inside AI coding agents.
+export const notaryTool = "PROCESS-NAME,notarytool";
+
+// Apple notarization lookup and direct endpoints for the remaining processes (including stapler).
 // https://developer.apple.com/documentation/security/customizing-the-notarization-workflow
 export const notarization = [
-  "PROCESS-NAME,notarytool", "PROCESS-NAME,stapler",
+  "PROCESS-NAME,stapler",
   "DOMAIN-SUFFIX,appstoreconnect.apple.com", "DOMAIN,api.apple-cloudkit.com",
   "DOMAIN,notary-submissions-prod.s3-accelerate.amazonaws.com", "DOMAIN,notary-submissions-prod.s3.us-west-2.amazonaws.com"
 ];

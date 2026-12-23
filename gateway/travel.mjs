@@ -1,5 +1,5 @@
 import { parse, stringify } from '../cloudflare-pages-sub/node_modules/yaml/browser/index.js';
-import { ai, aiProcesses, appleMedia, categories, infra, ipChecks, mainlandAI, notarization, usPayment } from './domains.mjs';
+import { ai, aiProcesses, appleMedia, categories, infra, ipChecks, mainlandAI, notarization, notaryTool, usPayment } from './domains.mjs';
 
 // The gateway fetches all lists from a single immutable GitHub revision.
 // Validate the entire upload before replacing the last known good D1 row.
@@ -160,7 +160,10 @@ export function profile(text, origin, tokyo, snapshot, label) {
     // Keep these domains on the US line even if a generic reject or direct rule would match.
     'DOMAIN-REGEX,'+usDomainPattern+','+autoUS,
     ...priority.filter(r=>/,REJECT(,no-resolve)?$/.test(r)),
-    // Ahead of the AI rules: coding agents run notarytool and call these APIs too.
+    // notarytool uploads to Apple's notarization service go through the Japan VPS. Keep this
+    // ahead of the direct notarization endpoints and AI process rules: coding agents invoke it too.
+    notaryTool+','+autoJP,
+    // stapler and the remaining direct lookup/endpoint domains stay direct for other processes.
     ...notarization.map(r=>r+',DIRECT'),
     ...mainlandAI.map(d=>'DOMAIN-SUFFIX,'+d+',DIRECT'),
     ...locked.map(s=>s+','+personal), 'OR,('+locked.map(s=>'('+s+')').join(',')+'),REJECT',
