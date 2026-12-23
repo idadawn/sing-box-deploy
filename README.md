@@ -77,6 +77,7 @@ chmod 600 .env isp-list.tsv
 - [架构与路由](docs/architecture.md)说明线路选择、直连规则和故障行为。
 - [迁移指南](migration/README.md)列出加密备份、并行迁移的准备条件、验证与回退步骤。
 - [Clash Verge 本机 DNS 覆盖](docs/clash-verge-dns.md)说明如何用本地 merge 把 DNS 模式设为 `redir-host`，避免系统 DNS 被占位值接管，以及换机恢复和回退步骤。
+- [YouTube 日本线路与 Google 分流验证记录](docs/verification/2026-12-23-youtube-routing.md)记录 2026-12-23 的规则调整、线上部署、实测路由和刷新后 Chrome 旧连接处理。
 - [CI 工作流](.github/workflows/ci.yml)列出回归命令和 Node.js 版本。在仓库根目录运行 `bash tests/run.sh` 可执行基础回归。
 
 项目使用 [MIT 许可证](LICENSE)。
