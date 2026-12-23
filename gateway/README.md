@@ -9,8 +9,7 @@
 | YouTube（`youtube.com`、`youtu.be`、`ytimg.com`、`googlevideo.com` 等） | 默认东京，可在「国外媒体」组切换到美国 |
 | 美国支付（PayPal、Stripe、Google Pay、Amazon、卡组织等），Apple 账户登录、购买、订阅与礼品卡 | 仅所选个人线路的美国 ISP |
 | `spacex` 开头的域名及其子域（如 `spacex.com`、`spacexsi.com`） | 仅所选个人线路的美国 ISP |
-| Apple 公证上传（`notarytool` 进程的全部连接） | 固定走 `♻️ 自动选择 · 东京`（日本 VPS，优先 HY2，失败切 TJ） |
-| Apple 公证查询（`stapler`、App Store Connect、Apple CloudKit 与公证 S3 域名的其他进程流量） | 直连 |
+| Apple 公证（`notarytool`、`stapler`、App Store Connect、公证 S3 端点） | 直连（不经代理节点） |
 | 国外媒体（含 YouTube、Netflix、Disney+、Spotify、Twitch、TikTok、Prime Video 等）、Telegram、GitHub、其他苹果服务、微软 | 默认东京，可分别切换到美国 |
 | 中国大陆域名和 IP | 直连，由国内 DNS 解析 |
 | 其他公网流量 | 默认东京，未分类流量跟随「节点选择」 |
@@ -18,7 +17,9 @@
 
 账号决定可选线路、节点凭据和用量归属。线路决定 ISP 出口。东京使用每个账号独立的入口凭据，门户用量只统计原网关。v2rayNG 和 Shadowrocket 链接为节点订阅，不附带 Clash 规则。
 
-国内分流使用 MetaCubeX 的 `geosite/cn` 和 `geoip/cn`，排在广告拦截之后、各服务分组之前。未命中任何列表的域名最后经海外 DNS 解析，结果属于大陆 IP 时也直连。DeepSeek、百炼 DashScope、Kimi、豆包等国内 AI 直连，AI 应用自身访问 DeepSeek 和百炼时也直连。其余 AI 规则优先于国内列表。 `notarytool` 按进程名在任何 AI 进程规则和公证直连规则之前单独命中 `♻️ 自动选择 · 东京`，因此它上传到 Apple 公证服务的全部连接都走日本 VPS；即使由 Codex、Claude 等 AI 应用调用也不走美国。`stapler` 以及其他进程访问 App Store Connect、Apple CloudKit 和公证 S3 域名仍保持直连。 Claude 等 AI 客户端使用的遥测域名也固定走美国：Sentry 的 `ingest.us.sentry.io` / `ingest.sentry.io` 全部子域、Datadog 的 `api.datadoghq.com` / `http-intake.logs.us5.datadoghq.com` / `browser-intake-datadoghq.com`、Amplitude 的 `mcp.amplitude.com`。这些后缀在本地 AI 清单中，不依赖上游每日规则或发起进程。
+国内分流使用 MetaCubeX 的 `geosite/cn` 和 `geoip/cn`，排在广告拦截之后、各服务分组之前。未命中任何列表的域名最后经海外 DNS 解析，结果属于大陆 IP 时也直连。DeepSeek、百炼 DashScope、Kimi、豆包等国内 AI 直连，AI 应用自身访问 DeepSeek 和百炼时也直连。其余 AI 规则优先于国内列表。 Claude 等 AI 客户端使用的遥测域名也固定走美国：Sentry 的 `ingest.us.sentry.io` / `ingest.sentry.io` 全部子域、Datadog 的 `api.datadoghq.com` / `http-intake.logs.us5.datadoghq.com` / `browser-intake-datadoghq.com`、Amplitude 的 `mcp.amplitude.com`。这些后缀在本地 AI 清单中，不依赖上游每日规则或发起进程。
+
+`notarytool` 在大陆家宽网络实测可从物理出口直连 Apple 公证相关的 S3 Accelerate、S3 US-West-2、App Store Connect 与 Apple CloudKit 端点，因此保持 `DIRECT`，不经 Clash 代理节点，也不消耗美国或日本 ISP。`stapler` 和其他进程访问 App Store Connect、Apple CloudKit、公证 S3 域名同样直连。
 
 「美国支付」没有东京和直连选项，美国节点均不可用时支付请求失败。名单在 [domains.mjs](domains.mjs) 的 `usPayment`，另加 MetaCubeX 的 PayPal 和 Stripe 列表，排在广告拦截之前。它覆盖支付接口、收银台和卡验证，商家自己的网站仍按普通规则走。需要整站走美国的商家，把域名加入名单。Apple 的应用下载、音乐和视频走「苹果服务」，避免消耗 ISP 流量。
 
