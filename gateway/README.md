@@ -12,7 +12,7 @@
 | Apple 公证（`notarytool`、`stapler`、App Store Connect、公证 S3 端点） | 直连（不经代理节点） |
 | 国外媒体（含 YouTube、Netflix、Disney+、Spotify、Twitch、TikTok、Prime Video 等）、Telegram、GitHub、其他苹果服务、微软 | 默认东京，可分别切换到美国 |
 | 中国大陆域名和 IP | 直连，由国内 DNS 解析 |
-| 其他公网流量 | 默认东京，未分类流量跟随「节点选择」 |
+| 其他公网流量 | 「漏网之鱼」默认跟随「节点选择」（东京）。启用美国兜底的线路首次导入时默认选「自动选择 · 美国」，未命中前面规则的 `.xyz` 和 `.me` 域名及子域走东京 |
 | 公司内网 | 由本机已有 WireGuard 路由处理 |
 
 账号决定可选线路、节点凭据和用量归属。线路决定 ISP 出口。东京使用每个账号独立的入口凭据，门户用量只统计原网关。v2rayNG 和 Shadowrocket 链接为节点订阅，不附带 Clash 规则。
@@ -43,12 +43,13 @@ macOS 上以 Node.js 运行的 Gemini CLI 可选用 [专用启动脚本](../scri
 
 1. 保留经过验证的私有 Advanced Mode 站点和当前生产部署 ID。确认站点的 `_worker.js` 已实现个人令牌、线路授权、用量查询和原始单线路 YAML。使用同一基线构建，避免重复包装生成的 Worker。保持 D1 绑定 `SUB_AUTH_DB`、管理员列表 `SUB_ADMIN_USERS` 与原密钥。执行 [schema.sql](../subscription-auth/schema.sql) 新增表。
 2. 东京配置指向主机的仅 DNS 记录，签发匹配域名的证书，部署 [服务](../systemd/sing-box-tokyo.service)。将 sing-box 放在 `/opt/sing-box-tokyo/`，在 `/etc/sing-box-tokyo/` 放置受限配置、证书链及私钥。使用独立服务账号。Trojan 和 Hysteria2 分别校验每个用户的随机密码，后者使用 salamander。出站仅允许公网，拒绝内网、元数据和本机地址。续期时更新副本并重载。先在外网验证各协议的出口。
-3. 在 Pages **生产环境**配置以下加密变量。敏感值仅通过受保护的配置和标准输入传递。切勿将私有站点、令牌或导出的台账放在 Git 工作树或公共静态目录。
+3. 在 Pages **生产环境**配置以下变量。敏感值使用加密变量，仅通过受保护的配置和标准输入传递。切勿将私有站点、令牌或导出的台账放在 Git 工作树或公共静态目录。
 
 | 变量 | 内容 |
 | --- | --- |
 | `SUB_EGRESS_KEY` | 独立生成至少 32 随机字节并以无填充 base64url 表示，同步到洛杉矶 |
 | `SUB_EGRESS_LINES` | 逗号分隔的有效个人线路 ID，排除公共线路 |
+| `SUB_FALLBACK_US_LINES` | 可选，逗号分隔的线路 ID。为指定线路启用上述美国兜底和东京例外。 |
 | `SUB_LINE_ALIASES` | 可选的 JSON 映射，例如 `{"line1":"NORTH"}`。名称使用 1 至 32 位大写字母、数字、下划线和短横线，须与其他线路及 TOKYO 区分。只影响门户、台账的线路名和订阅节点名称。登录名、计费、旧链接和线路 ID 保持原值。 |
 | `SUB_TOKYO_NODES` | JSON 对象，以登录名为键。各项包含 `host` 证书域名、可选固定地址 `address`、端口 `tcp` 和 `udp`、独立的 `trojan` 与 `hy2` 密码、`obfs` 混淆密码。端口默认 443，`udp=0` 隐藏未验证的 Hysteria2 |
 
