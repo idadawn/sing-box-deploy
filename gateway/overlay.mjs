@@ -109,7 +109,8 @@ export function overlay(original) {
         const id=url.searchParams.get('isp'), label=lineLabel(env,id);
         const snapshot=await aiSnapshot(env.SUB_AUTH_DB);
         if (!snapshot) return fail(503);
-        const output=profile(await base.text(),url.origin,nodes[user.username],snapshot,label);
+        const fallbackUS=(env.SUB_FALLBACK_US_LINES||'').trim().split(/\s*,\s*/).includes(id);
+        const output=profile(await base.text(),url.origin,nodes[user.username],snapshot,label,fallbackUS);
         const headers=new Headers(base.headers);
         for (const k of ['Content-Length','Content-Encoding','ETag']) headers.delete(k);
         if (label) headers.set('Profile-Title',label);

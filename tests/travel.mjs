@@ -292,6 +292,18 @@ for(const suffix of ['', '&mode=travel','&mode=us','&mode=us-ai','&mode=smart'])
 const own=await request('/c?token='+token);
 assert.equal(own.headers.get('Content-Disposition'),'attachment; filename="alice-smart.yaml"');
 assert.equal(await own.text(),text);
+const usFallbackEnv={...env,SUB_FALLBACK_US_LINES:'other, alice'};
+for (const query of ['', 'isp=alice&mode=travel&']) {
+  const response=await request('/c?'+query+'token='+token,'GET',usFallbackEnv);
+  assert.equal(response.status,200);
+  const config=parse(await response.text());
+  const groups=config['proxy-groups'];
+  const fallback=groups.find(group=>group.name==='🐟 漏网之鱼');
+  assert.deepEqual(fallback.proxies,[us,'🚀 节点选择',jp]);
+  assert.deepEqual(groups.filter(group=>group!==fallback),d['proxy-groups'].filter(group=>group.name!==fallback.name));
+  assert.deepEqual(config.rules,[...d.rules.slice(0,-2),'DOMAIN-SUFFIX,xyz,'+jp,'DOMAIN-SUFFIX,me,'+jp,...d.rules.slice(-2)]);
+}
+assert.equal(await (await request('/c?isp=bob&token='+token,'GET',usFallbackEnv)).text(),text);
 const head=await request('/c?isp=alice&token='+token,'HEAD');
 assert.equal(head.status,200);
 assert.equal(await head.text(),'');

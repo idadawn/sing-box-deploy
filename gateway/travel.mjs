@@ -85,7 +85,7 @@ function select(name, proxies) {
   return {name, type:'select', proxies, 'empty-fallback':'REJECT'};
 }
 
-function groups(la, jp) {
+function groups(la, jp, fallbackUS) {
   const us = la.map(n=>n.name), tokyo = jp.map(n=>n.name);
   const options = [autoJP, autoUS, ...tokyo, ...us];
   const locked = [autoUS, ...us];
@@ -94,7 +94,8 @@ function groups(la, jp) {
     select(normal, options), select(personal, locked),
     ...services.map(([name])=>select(name, lockedServices.has(name)?locked:options)),
     select(payment, locked), select(ipInfo, locked), select(cleanup, ['REJECT',autoJP,autoUS]),
-    select(other, [normal,autoJP,autoUS]), auto(autoUS, us), ordered(autoJP, tokyo)
+    select(other, fallbackUS ? [autoUS,normal,autoJP] : [normal,autoJP,autoUS]),
+    auto(autoUS, us), ordered(autoJP, tokyo)
   ];
 }
 
@@ -105,7 +106,7 @@ function metaRule(name, network=false) {
     path:'./ruleset/travel/'+path, proxy:autoJP};
 }
 
-export function profile(text, origin, tokyo, snapshot, label) {
+export function profile(text, origin, tokyo, snapshot, label, fallbackUS = false) {
   const cfg = parse(text, {maxAliasCount:50});
   const la = cfg.proxies;
   if (cfg.mode !== 'rule' || la?.length !== 2 || !['hysteria2','trojan'].every(t=>la.some(p=>p.type===t))) {
@@ -122,7 +123,7 @@ export function profile(text, origin, tokyo, snapshot, label) {
   cfg.proxies = [...nodes, ...jp];
   cfg['find-process-mode']='always';
   if (Array.isArray(cfg.dns['fake-ip-filter']) && !cfg.dns['fake-ip-filter'].includes(tokyo.host)) cfg.dns['fake-ip-filter'].push(tokyo.host);
-  cfg['proxy-groups']=groups(nodes, jp);
+  cfg['proxy-groups']=groups(nodes, jp, fallbackUS);
   const original=cfg['rule-providers'], providers={};
   for (const name of ['loyalsoldier-private','loyalsoldier-lancidr','loyalsoldier-reject','loyalsoldier-proxy']) {
     if (!original[name]) throw Error('Missing local rule set');
@@ -181,7 +182,9 @@ export function profile(text, origin, tokyo, snapshot, label) {
     'RULE-SET,travel-cn,DIRECT','RULE-SET,travel-cn-ip,DIRECT,no-resolve',
     ...split, 'RULE-SET,loyalsoldier-proxy,'+normal,
     // Resolve only what no list knows, so unlisted mainland sites are still found by address.
-    'RULE-SET,travel-cn-ip,DIRECT', 'MATCH,'+other,'MATCH,REJECT'];
+    'RULE-SET,travel-cn-ip,DIRECT',
+    ...(fallbackUS ? ['DOMAIN-SUFFIX,xyz,'+autoJP,'DOMAIN-SUFFIX,me,'+autoJP] : []),
+    'MATCH,'+other,'MATCH,REJECT'];
   const policy=cfg.dns['nameserver-policy'];
   for (const k of Object.keys(policy)) {
     if (k.startsWith('geosite:cn') || k.startsWith('+.paypal')) delete policy[k];
