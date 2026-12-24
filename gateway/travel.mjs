@@ -86,7 +86,7 @@ function select(name, proxies) {
   return {name, type:'select', proxies, 'empty-fallback':'REJECT'};
 }
 
-function groups(la, jp, fallbackUS) {
+function groups(la, jp) {
   const us = la.map(n=>n.name), tokyo = jp.map(n=>n.name);
   const options = [autoJP, autoUS, ...tokyo, ...us];
   const locked = [autoUS, ...us];
@@ -95,7 +95,7 @@ function groups(la, jp, fallbackUS) {
     select(normal, options), select(personal, locked),
     ...services.map(([name])=>select(name, lockedServices.has(name)?locked:options)),
     select(payment, locked), select(ipInfo, locked), select(cleanup, ['REJECT',autoJP,autoUS]),
-    select(other, fallbackUS ? [autoUS,normal,autoJP] : [normal,autoJP,autoUS]),
+    select(other, [autoUS,normal,autoJP]),
     auto(autoUS, us), ordered(autoJP, tokyo)
   ];
 }
@@ -107,7 +107,7 @@ function metaRule(name, network=false) {
     path:'./ruleset/travel/'+path, proxy:autoJP};
 }
 
-export function profile(text, origin, tokyo, snapshot, label, fallbackUS = false) {
+export function profile(text, origin, tokyo, snapshot, label) {
   const cfg = parse(text, {maxAliasCount:50});
   const la = cfg.proxies;
   if (cfg.mode !== 'rule' || la?.length !== 2 || !['hysteria2','trojan'].every(t=>la.some(p=>p.type===t))) {
@@ -124,7 +124,7 @@ export function profile(text, origin, tokyo, snapshot, label, fallbackUS = false
   cfg.proxies = [...nodes, ...jp];
   cfg['find-process-mode']='always';
   if (Array.isArray(cfg.dns['fake-ip-filter']) && !cfg.dns['fake-ip-filter'].includes(tokyo.host)) cfg.dns['fake-ip-filter'].push(tokyo.host);
-  cfg['proxy-groups']=groups(nodes, jp, fallbackUS);
+  cfg['proxy-groups']=groups(nodes, jp);
   const original=cfg['rule-providers'], providers={};
   for (const name of ['loyalsoldier-private','loyalsoldier-lancidr','loyalsoldier-reject','loyalsoldier-proxy']) {
     if (!original[name]) throw Error('Missing local rule set');
@@ -184,7 +184,7 @@ export function profile(text, origin, tokyo, snapshot, label, fallbackUS = false
     ...split, 'RULE-SET,loyalsoldier-proxy,'+normal,
     // Resolve only what no list knows, so unlisted mainland sites are still found by address.
     'RULE-SET,travel-cn-ip,DIRECT',
-    ...(fallbackUS ? tokyoFallbackSuffixes.map(suffix=>'DOMAIN-SUFFIX,'+suffix+','+autoJP) : []),
+    ...tokyoFallbackSuffixes.map(suffix=>'DOMAIN-SUFFIX,'+suffix+','+autoJP),
     'MATCH,'+other,'MATCH,REJECT'];
   const policy=cfg.dns['nameserver-policy'];
   for (const k of Object.keys(policy)) {

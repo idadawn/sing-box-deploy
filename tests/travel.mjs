@@ -109,7 +109,7 @@ for (const name of ['🚀 节点选择','🌍 国外媒体','📲 Telegram','�
   assert.equal(gs[name].type,'select');
   assert.deepEqual(gs[name].proxies.slice(0,2),[jp,us]);
 }
-assert.equal(gs['🐟 漏网之鱼'].proxies[0],'🚀 节点选择');
+assert.deepEqual(gs['🐟 漏网之鱼'].proxies,[us,'🚀 节点选择',jp]);
 const leaves=name=>gs[name]?gs[name].proxies.flatMap(leaves):[name];
 for (const name of ['🤖 AI 服务','🔎 IP 信息','💳 美国支付','🌐 谷歌服务']){
   assert.equal(gs[name].type,'select',name);
@@ -190,8 +190,10 @@ assert.equal(d['rule-providers']['travel-cn-ip'].behavior,'ipcidr');
 assert.ok(d['rule-providers']['travel-cn'].url.endsWith('/geosite/cn.mrs'));
 assert.ok(d['rule-providers']['travel-cn-ip'].url.endsWith('/geoip/cn.mrs'));
 assert.ok(d.rules.includes('RULE-SET,travel-cn,DIRECT'));
-// Unlisted domains are resolved and checked against mainland addresses last.
-assert.deepEqual(d.rules.slice(-4),['RULE-SET,loyalsoldier-proxy,🚀 节点选择','RULE-SET,travel-cn-ip,DIRECT',
+// Check mainland addresses before applying the Tokyo suffix exceptions or the default policy.
+const tokyoFallbackRules=['xyz','me','cc','pw','top','site','icu'].map(suffix=>'DOMAIN-SUFFIX,'+suffix+','+jp);
+assert.deepEqual(d.rules.slice(-(tokyoFallbackRules.length+4)),['RULE-SET,loyalsoldier-proxy,🚀 节点选择',
+  'RULE-SET,travel-cn-ip,DIRECT',...tokyoFallbackRules,
   'MATCH,🐟 漏网之鱼','MATCH,REJECT']);
 // Mainland DNS serves direct traffic only. AI policies must win even if a client sorts the keys.
 const mainland=['https://223.5.5.5/dns-query#DIRECT','https://1.12.12.12/dns-query#DIRECT'];
@@ -292,19 +294,6 @@ for(const suffix of ['', '&mode=travel','&mode=us','&mode=us-ai','&mode=smart'])
 const own=await request('/c?token='+token);
 assert.equal(own.headers.get('Content-Disposition'),'attachment; filename="alice-smart.yaml"');
 assert.equal(await own.text(),text);
-const usFallbackEnv={...env,SUB_FALLBACK_US_LINES:'other, alice'};
-const tokyoFallbackRules=['xyz','me','cc','pw','top','site','icu'].map(suffix=>'DOMAIN-SUFFIX,'+suffix+','+jp);
-for (const query of ['', 'isp=alice&mode=travel&']) {
-  const response=await request('/c?'+query+'token='+token,'GET',usFallbackEnv);
-  assert.equal(response.status,200);
-  const config=parse(await response.text());
-  const groups=config['proxy-groups'];
-  const fallback=groups.find(group=>group.name==='🐟 漏网之鱼');
-  assert.deepEqual(fallback.proxies,[us,'🚀 节点选择',jp]);
-  assert.deepEqual(groups.filter(group=>group!==fallback),d['proxy-groups'].filter(group=>group.name!==fallback.name));
-  assert.deepEqual(config.rules,[...d.rules.slice(0,-2),...tokyoFallbackRules,...d.rules.slice(-2)]);
-}
-assert.equal(await (await request('/c?isp=bob&token='+token,'GET',usFallbackEnv)).text(),text);
 const head=await request('/c?isp=alice&token='+token,'HEAD');
 assert.equal(head.status,200);
 assert.equal(await head.text(),'');
