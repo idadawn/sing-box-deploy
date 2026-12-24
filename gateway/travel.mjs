@@ -47,6 +47,7 @@ const personal = '🤖 AI 服务', normal = '🚀 节点选择', ipInfo = '🔎 
 const autoUS = '♻️ 自动选择 · 美国', autoJP = '♻️ 自动选择 · 东京';
 const cleanup = '🍃 应用净化', other = '🐟 漏网之鱼';
 const telegram = '📲 Telegram', apple = '🍎 苹果服务', payment = '💳 美国支付';
+const tokyoFallbackSuffixes = ['xyz','me','cc','pw','top','site','icu'];
 // Any domain label starting with "spacex" (spacex.com, spacexsi.com, their subdomains) uses the account's own US line.
 // The Tokyo shared egress is blocked by Cloudflare for this site.
 const usDomainPattern = String.raw`(^|\.)spacex`;
@@ -183,7 +184,7 @@ export function profile(text, origin, tokyo, snapshot, label, fallbackUS = false
     ...split, 'RULE-SET,loyalsoldier-proxy,'+normal,
     // Resolve only what no list knows, so unlisted mainland sites are still found by address.
     'RULE-SET,travel-cn-ip,DIRECT',
-    ...(fallbackUS ? ['DOMAIN-SUFFIX,xyz,'+autoJP,'DOMAIN-SUFFIX,me,'+autoJP] : []),
+    ...(fallbackUS ? tokyoFallbackSuffixes.map(suffix=>'DOMAIN-SUFFIX,'+suffix+','+autoJP) : []),
     'MATCH,'+other,'MATCH,REJECT'];
   const policy=cfg.dns['nameserver-policy'];
   for (const k of Object.keys(policy)) {

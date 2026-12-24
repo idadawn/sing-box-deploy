@@ -12,7 +12,7 @@
 | Apple 公证（`notarytool`、`stapler`、App Store Connect、公证 S3 端点） | 直连（不经代理节点） |
 | 国外媒体（含 YouTube、Netflix、Disney+、Spotify、Twitch、TikTok、Prime Video 等）、Telegram、GitHub、其他苹果服务、微软 | 默认东京，可分别切换到美国 |
 | 中国大陆域名和 IP | 直连，由国内 DNS 解析 |
-| 其他公网流量 | 「漏网之鱼」默认跟随「节点选择」（东京）。启用美国兜底的线路首次导入时默认选「自动选择 · 美国」，未命中前面规则的 `.xyz` 和 `.me` 域名及子域走东京 |
+| 其他公网流量 | 「漏网之鱼」默认跟随「节点选择」（东京）。启用美国兜底的线路首次导入时默认选「自动选择 · 美国」。未命中前面规则的 `.xyz`、`.me`、`.cc`、`.pw`、`.top`、`.site` 和 `.icu` 域名及其子域走东京 |
 | 公司内网 | 由本机已有 WireGuard 路由处理 |
 
 账号决定可选线路、节点凭据和用量归属。线路决定 ISP 出口。东京使用每个账号独立的入口凭据，门户用量只统计原网关。v2rayNG 和 Shadowrocket 链接为节点订阅，不附带 Clash 规则。
